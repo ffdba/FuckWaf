@@ -1,0 +1,21 @@
+{
+  "defaults": {
+    "scheme": "https",
+    "waf": "auto",
+    "strategy": "auto",
+    "repeat": 3,
+    "required_successes": 2,
+    "timeout": 12.0,
+    "http_version": "1.1",
+    "insecure": false
+  },
+  "jobs": [
+    {
+      "name": "search-xss",
+      "request": "request.txt",
+      "param": "q",
+      "payload": "<svg/onload=alert('WAFLAB_CAMPAIGN')>",
+      "expect_marker": "WAFLAB_CAMPAIGN"
+    }
+  ]
+}

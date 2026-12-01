@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fuckwaf"
+version = "0.21.1"
+description = "Authorized WAF differential probing and request mutation CLI"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+keywords = [
+    "security",
+    "waf",
+    "penetration-testing",
+    "http",
+    "differential-testing",
+]
+authors = [{ name = "FuckWaf contributors" }]
+dependencies = ["httpx[http2]>=0.28"]
+
+[project.optional-dependencies]
+demo = [
+    "numpy",
+    "onnxruntime",
+    "requests",
+]
+
+[project.scripts]
+fuckwaf = "wafprobe.cli:main"
+wafprobe = "wafprobe.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["wafprobe*", "fuckwaf*"]
+
