@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960" role="img" aria-labelledby="title desc">
+  <title id="title">FuckWaf 架构</title>
+  <desc id="desc">请求语义、解析可见性、自适应演化、证据与情报四层架构。</desc>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#25313c" stroke-width="1" opacity="0.45"/>
+    </pattern>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff4d3d"/>
+      <stop offset="0.5" stop-color="#f1c75b"/>
+      <stop offset="1" stop-color="#4ed6b8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="960" rx="28" fill="#0c1117"/>
+  <rect width="1600" height="960" rx="28" fill="url(#grid)"/>
+  <text x="80" y="88" fill="#f5f0e6" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="48" font-weight="800">FuckWaf 整体架构</text>
+  <text x="82" y="124" fill="#95a6b6" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="19">同一个请求，两种解释，一套证据模型。</text>
+
+  <g transform="translate(80 180)" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+    <rect width="1440" height="120" rx="18" fill="#151f29" stroke="#304253"/>
+    <text x="30" y="34" fill="#73879a" font-family="JetBrains Mono, Consolas, monospace" font-size="14">01 · 请求输入</text>
+    <g transform="translate(30 52)">
+      <rect width="210" height="44" rx="9" fill="#1d2a36" stroke="#3a4d60"/>
+      <text x="105" y="29" text-anchor="middle" fill="#f5f0e6" font-size="16">原始 HTTP</text>
+    </g>
+    <g transform="translate(260 52)">
+      <rect width="230" height="44" rx="9" fill="#1d2a36" stroke="#3a4d60"/>
+      <text x="115" y="29" text-anchor="middle" fill="#f5f0e6" font-size="16">Burp / Yakit cURL</text>
+    </g>
+    <g transform="translate(510 52)">
+      <rect width="190" height="44" rx="9" fill="#1d2a36" stroke="#3a4d60"/>
+      <text x="95" y="29" text-anchor="middle" fill="#f5f0e6" font-size="16">HTTP/2</text>
+    </g>
+    <g transform="translate(720 52)">
+      <rect width="250" height="44" rx="9" fill="#1d2a36" stroke="#3a4d60"/>
+      <text x="125" y="29" text-anchor="middle" fill="#f5f0e6" font-size="16">Chunked / 压缩正文</text>
+    </g>
+    <g transform="translate(990 52)">
+      <rect width="230" height="44" rx="9" fill="#1d2a36" stroke="#3a4d60"/>
+      <text x="115" y="29" text-anchor="middle" fill="#f5f0e6" font-size="16">Form / JSON / Raw</text>
+    </g>
+  </g>
+
+  <path d="M800 300 V342" stroke="#516274" stroke-width="3"/>
+  <path d="M794 333 L800 344 L806 333" fill="none" stroke="#516274" stroke-width="3"/>
+
+  <g transform="translate(80 344)" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+    <rect width="1440" height="190" rx="18" fill="#111921" stroke="#2e3e4e"/>
+    <text x="30" y="34" fill="#73879a" font-family="JetBrains Mono, Consolas, monospace" font-size="14">02 · 请求语义与解析层</text>
+    <g transform="translate(30 60)">
+      <rect width="270" height="98" rx="14" fill="#1a252f" stroke="#3a4e61"/>
+      <text x="22" y="33" fill="#f5f0e6" font-size="18" font-weight="700">inspect</text>
+      <text x="22" y="61" fill="#9fb0c0" font-size="14">参数 · CSRF · 认证字段</text>
+      <text x="22" y="83" fill="#74889b" font-size="13">请求语义模型</text>
+    </g>
+    <g transform="translate(330 60)">
+      <rect width="270" height="98" rx="14" fill="#1a252f" stroke="#3a4e61"/>
+      <text x="22" y="33" fill="#f5f0e6" font-size="18" font-weight="700">fingerprint</text>
+      <text x="22" y="61" fill="#9fb0c0" font-size="14">SafeLine / 云 WAF</text>
+      <text x="22" y="83" fill="#74889b" font-size="13">自定义反自动化页面</text>
+    </g>
+    <g transform="translate(630 60)">
+      <rect width="350" height="98" rx="14" fill="#21191a" stroke="#63372f"/>
+      <text x="22" y="33" fill="#ff8b80" font-size="18" font-weight="700">WAF 的理解</text>
+      <text x="22" y="61" fill="#d2a19b" font-size="14">规范化、解码、规则或模型判断</text>
+      <text x="22" y="83" fill="#a77d79" font-size="13">可能看不到后端真实语义</text>
+    </g>
+    <g transform="translate(1010 60)">
+      <rect width="400" height="98" rx="14" fill="#14221f" stroke="#2f6559"/>
+      <text x="22" y="33" fill="#72e0c6" font-size="18" font-weight="700">后端的理解</text>
+      <text x="22" y="61" fill="#9dc8be" font-size="14">框架解析、参数优先级、业务逻辑</text>
+      <text x="22" y="83" fill="#78a89e" font-size="13">可能执行另一种等价危险语义</text>
+    </g>
+  </g>
+
+  <path d="M800 534 V576" stroke="#516274" stroke-width="3"/>
+  <path d="M794 567 L800 578 L806 567" fill="none" stroke="#516274" stroke-width="3"/>
+
+  <g transform="translate(80 578)" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+    <rect width="1440" height="250" rx="18" fill="#101820" stroke="#2d3c49"/>
+    <text x="30" y="34" fill="#73879a" font-family="JetBrains Mono, Consolas, monospace" font-size="14">03 · 自适应搜索与证据层</text>
+
+    <g transform="translate(30 68)">
+      <rect width="260" height="142" rx="14" fill="#1a252f" stroke="#3b5062"/>
+      <text x="24" y="36" fill="#f5f0e6" font-size="20" font-weight="700">visibility</text>
+      <text x="24" y="68" fill="#9fb0c0" font-size="15">良性 Marker 可见性探测</text>
+      <text x="24" y="94" fill="#74889b" font-size="13">PARSER_DIVERGENCE</text>
+      <text x="24" y="122" fill="#4ed6b8" font-size="14">WAF 放行 + 后端观察</text>
+    </g>
+
+    <g transform="translate(320 68)">
+      <rect width="300" height="142" rx="14" fill="#1a252f" stroke="#3b5062"/>
+      <text x="24" y="36" fill="#f5f0e6" font-size="20" font-weight="700">evolve</text>
+      <text x="24" y="68" fill="#9fb0c0" font-size="15">SQLi · XSS · CMD · 穿越 · SSTI</text>
+      <text x="24" y="94" fill="#74889b" font-size="13">反馈评分与束搜索</text>
+      <text x="24" y="122" fill="#f1c75b" font-size="14">根据结果继续生成变异</text>
+    </g>
+
+    <g transform="translate(650 68)">
+      <rect width="330" height="142" rx="14" fill="#171e29" stroke="#3d4c65"/>
+      <text x="24" y="36" fill="#f5f0e6" font-size="20" font-weight="700">verify / campaign</text>
+      <text x="24" y="68" fill="#9fb0c0" font-size="15">重复验证、断点恢复</text>
+      <text x="24" y="94" fill="#74889b" font-size="13">Body / Header / Cookie Marker</text>
+      <text x="24" y="122" fill="#68a8ff" font-size="14">SHA256 证据清单</text>
+    </g>
+
+    <g transform="translate(1010 68)">
+      <rect width="400" height="142" rx="14" fill="#141f1d" stroke="#2f5d54"/>
+      <text x="24" y="36" fill="#72e0c6" font-size="20" font-weight="700">intelligence</text>
+      <text x="24" y="68" fill="#9dc8be" font-size="15">根因分析与蓝队修复建议</text>
+      <text x="24" y="94" fill="#78a89e" font-size="13">红队发现差异，蓝队验证修复</text>
+      <text x="24" y="122" fill="#c99cff" font-size="14">统一调查与复测基础设施</text>
+    </g>
+  </g>
+
+  <rect x="80" y="870" width="1440" height="8" rx="4" fill="url(#line)"/>
+  <text x="80" y="920" fill="#7f91a2" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17">目标不是堆更多 Payload，而是更准确地找到两个解析器之间的结构性差异。</text>
+</svg>

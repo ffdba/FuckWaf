@@ -1,143 +1,155 @@
 <p align="center">
-  <img src="assets/hero.svg" alt="FuckWaf - WAF Differential Intelligence" width="100%">
+  <img src="assets/hero.zh.svg" alt="FuckWaf - WAF 差分智能测试平台" width="100%">
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.21.1-f1c75b">
+  <a href="README.md">中文</a> | <a href="README.en.md">English</a>
+</p>
+
+<p align="center">
+  <img alt="版本" src="https://img.shields.io/badge/version-0.21.1-f1c75b">
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-68a8ff">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-63-4ed6b8">
-  <img alt="License" src="https://img.shields.io/badge/license-MIT-f5f0e6">
-  <img alt="Authorized only" src="https://img.shields.io/badge/use-authorized%20only-ff4d3d">
+  <img alt="测试" src="https://img.shields.io/badge/tests-63-4ed6b8">
+  <img alt="许可证" src="https://img.shields.io/badge/license-MIT-f5f0e6">
+  <img alt="仅限授权测试" src="https://img.shields.io/badge/use-authorized%20only-ff4d3d">
 </p>
 
 # FuckWaf
 
-Authorized WAF differential testing, parser-visibility mapping, and evidence-driven payload evolution.
+FuckWaf 是一个面向**已授权安全测试**的 WAF 差分智能测试平台。
 
-FuckWaf is a CLI security testing workbench for authorized engagements. It imports real HTTP requests from Burp, Yakit, a raw `.http` file, or a copied cURL command, then tests how the WAF and the origin application interpret the same request differently.
+它直接导入 Burp、Yakit、原始 `.http` 文件或 Copy as cURL 请求，研究 WAF 与后端应用是否在用相同方式理解同一个 HTTP 请求。
 
-The project does not assume that a request bypassed a WAF just because it returned HTTP 200. It separates:
+项目不把 HTTP 200 当作绕过成功的证据，而是严格区分：
 
-- WAF blocking
-- Backend observation
-- Reflection or storage
-- Confirmed execution
-- Authentication or authorization impact
+- WAF 是否拦截
+- 后端是否观察到输入
+- 输入只是被反射、写入 Cookie，还是真正执行
+- 是否影响认证或权限
 
-## Highlights
+## 为什么不是 Payload 字典
 
-- Raw HTTP and cURL import
-- WAF fingerprinting with SafeLine, Aliyun, Tencent, Huawei, AI/ML WAF, and custom anti-automation signatures
-- Baseline and positive-control testing
-- Parser visibility mapping with benign markers
-- Chunked, gzip/deflate, multipart, HPP, parameter encoding, method conversion, and HTTP/2 support
-- SQL true/false differential testing
-- XSS, command injection, traversal, SSRF, SSTI, XXE, GraphQL, and upload verification
-- Adaptive payload mutation with bounded beam search
-- Repeatable campaign execution with checkpoint/resume
-- Evidence manifests with SHA256 hashes
-- Red-team findings and blue-team remediation guidance in one report
-- Interactive beginner wizard
+传统工具主要依赖预设 Payload 和正则规避。FuckWaf 的核心是寻找：
 
-## Architecture
+```text
+WAF 解析结果 ≠ 后端解析结果
+```
+
+重点测试以下解析差异：
+
+- gzip、deflate、Chunked 正文解码
+- Query、Form、JSON、Multipart、Cookie 和 Header 语义
+- HPP 重复参数与同名 JSON/Multipart 字段
+- 参数名编码、Content-Type 和协议结构变化
+- HTTP/1.1 与 HTTP/2 处理差异
+- SQL 关键字归一化、注释折叠和规则匹配缺口
+- SafeLine 非标准拦截状态码与 HTTP 200 自定义反自动化页面
+
+## 核心能力
+
+- 原始 HTTP 与 cURL 请求导入
+- SafeLine、阿里云、腾讯云、华为云、AI/ML WAF 和自定义反自动化页面指纹
+- 正常基线、未变异阳性对照和黑盒响应差分
+- 使用 benign marker 的 WAF/后端解析可见性探测
+- SQL true/false 差分测试
+- XSS、命令注入、路径穿越、SSRF、SSTI、XXE、GraphQL 和上传验证
+- SQLi、XSS、CMD、Traversal、SSTI 分类语义变异
+- 基于反馈的自适应 Payload 演化与束搜索
+- 批量 campaign、重复验证、checkpoint 和断点恢复
+- SHA256 证据清单、精确请求响应和红蓝共用根因报告
+- 面向新手的交互式向导
+
+## 整体架构
 
 <p align="center">
-  <img src="assets/architecture.svg" alt="FuckWaf architecture: request semantics, parser visibility, adaptive evolution, evidence, and intelligence" width="100%">
+  <img src="assets/architecture.zh.svg" alt="FuckWaf 架构：请求语义、解析可见性、自适应演化、证据与情报" width="100%">
 </p>
 
-## Safety
+## 工作流程
 
-Use FuckWaf only on systems you own or are explicitly authorized to test.
+<p align="center">
+  <img src="assets/workflow.zh.svg" alt="FuckWaf 从请求导入到情报报告的完整流程" width="100%">
+</p>
 
-All network commands require `--authorized`. Host scope is restricted through the request Host and optional `--allow-host` entries.
+## 自适应演化演示
 
-The project does not include captured production requests, cookies, CSRF tokens, API keys, or runtime evidence.
+<p align="center">
+  <img src="assets/cli-demo.zh.svg" alt="FuckWaf 自适应 Payload 演化 CLI 演示" width="100%">
+</p>
 
-## Installation
+## 结果判定模型
 
-Requirements:
+| 字段或结果 | 含义 |
+|---|---|
+| `BLOCKED` | 请求被 WAF 拦截 |
+| `waf_bypassed` | WAF 未拦截，但不代表漏洞执行 |
+| `backend_observed` | Marker 出现在 Body、Header 或 Cookie |
+| `verified` | Marker 出现在 2xx 正文，或漏洞专用 Oracle 通过 |
+| `PARSER_DIVERGENCE` | WAF 放行，同时后端观察到了同一 Marker |
+| `VERIFIED_STABLE` | Campaign 达到要求成功轮次 |
+
+## 安全边界
+
+本项目只允许用于：
+
+- 你自己拥有或明确授权的系统
+- 已批准测试窗口和请求频率的内部项目
+- 隔离靶场、研究环境和授权攻防演练
+
+所有联网命令必须显式传入 `--authorized`。Host 范围由原始请求 Host 和 `--allow-host` 限制。
+
+仓库不包含真实目标域名、Cookie、CSRF Token、Authorization、JWT、AK/Secret、运行日志或生产响应。
+
+## 安装
+
+运行要求：
 
 - Python 3.10+
 - `httpx[http2]`
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/ffdba/FuckWaf.git
 cd FuckWaf
 python -m pip install -e .
 fuckwaf --version
 ```
 
-You can also run it without installation:
+不安装也可以运行：
 
 ```bash
 python -m fuckwaf --help
 ```
 
-The internal Python package name remains `wafprobe` for backward compatibility. Both `fuckwaf` and `wafprobe` console entry points are installed.
+内部 Python 包名保留为 `wafprobe`，用于兼容旧代码；官方命令为 `fuckwaf`。
 
-## Interactive Wizard
+## 交互式向导
 
-The fastest way to start:
+第一次使用建议直接运行：
 
 ```bash
 fuckwaf wizard
 ```
 
-or:
+或：
 
 ```bash
 python fuckwaf_wizard.py
 ```
 
-The wizard asks for:
+向导会逐步询问授权、请求来源、测试动作、参数、Payload、WAF 策略和确认信息。
 
-1. Authorization confirmation
-2. Request source
-3. Action
-4. Parameter
-5. Payload
-6. WAF strategy
-7. Execution confirmation
+## 本地演示环境
 
-## Local Demo
+仓库包含隔离的本地演示：
 
-The repository includes an isolated local demo:
+- 后端应用：`http://127.0.0.1:19080`
+- 轻量 ML WAF：`http://127.0.0.1:19082`
 
-- Backend: `http://127.0.0.1:19080`
-- ML WAF: `http://127.0.0.1:19082`
+详细启动方式见 [demo/README.md](demo/README.md)。
 
-See [demo/README.md](demo/README.md).
+## 快速开始
 
-## Import a Request
-
-### Raw HTTP
-
-```bash
-fuckwaf inspect \
-  --request ./request.http \
-  --scheme https \
-  --output ./runs/inspect
-```
-
-### cURL
-
-Save a browser, Burp, or Yakit "Copy as cURL" command as `request.curl`:
-
-```bash
-fuckwaf fingerprint \
-  --curl-file ./request.curl \
-  --authorized
-```
-
-Common cURL options are supported, including `-X`, `-H`, `-d`, `--data-raw`, `--data-binary`, `--json`, `-F`, cookies, and Basic Auth.
-
-## Core Workflow
-
-<p align="center">
-  <img src="assets/workflow.svg" alt="FuckWaf workflow from request import to intelligence reporting" width="100%">
-</p>
-
-### 1. Inspect request semantics
+### 1. 分析请求语义
 
 ```bash
 fuckwaf inspect \
@@ -145,9 +157,9 @@ fuckwaf inspect \
   --output ./runs/inspect
 ```
 
-This identifies query, form, JSON, multipart, cookie, CSRF, authentication, duplicate parameters, and protocol features.
+会识别 Query、Form、JSON、Multipart、Cookie、CSRF、认证字段、重复参数和协议特征。
 
-### 2. Fingerprint the WAF
+### 2. 识别 WAF
 
 ```bash
 fuckwaf fingerprint \
@@ -155,7 +167,7 @@ fuckwaf fingerprint \
   --authorized
 ```
 
-### 3. Map WAF/backend parser visibility
+### 3. 探测 WAF 与后端解析可见性
 
 ```bash
 fuckwaf visibility \
@@ -167,13 +179,15 @@ fuckwaf visibility \
   --authorized
 ```
 
-`PARSER_DIVERGENCE` means the WAF did not block and the origin application observed the benign marker.
+重点结果是：
 
-### 4. Evolve a blocked payload
+```text
+PARSER_DIVERGENCE
+```
 
-<p align="center">
-  <img src="assets/cli-demo.svg" alt="Illustrative FuckWaf adaptive evolution CLI output" width="100%">
-</p>
+它表示 WAF 没有拦截，并且后端观察到了 benign marker。
+
+### 4. 自适应演化被拦截的 Payload
 
 ```bash
 fuckwaf evolve \
@@ -191,9 +205,18 @@ fuckwaf evolve \
   --authorized
 ```
 
-The mutation engine supports SQLi, XSS, command injection, path traversal, SSTI, and generic payload families.
+支持类型：
 
-### 5. Build an intelligence report
+```text
+sqli
+xss
+cmd
+traversal
+ssti
+generic
+```
+
+### 5. 生成红蓝共用情报报告
 
 ```bash
 fuckwaf intelligence \
@@ -203,82 +226,106 @@ fuckwaf intelligence \
   --output ./runs/intelligence
 ```
 
-The report classifies findings such as:
+报告会归纳：
 
 - `TOKEN_NORMALIZATION_GAP`
 - `PARSER_VISIBILITY_MISMATCH`
 - `COMPRESSION_DECODE_MISMATCH`
 - `REFLECTION_NOT_EXECUTION`
 
-It also emits defensive recommendations.
+同时生成蓝队修复建议。
 
-## Commands
+## SQL 差分
 
-| Command | Purpose |
-|---|---|
-| `wizard` | Interactive workflow |
-| `inspect` | Offline request semantic analysis |
-| `fingerprint` | WAF and environment fingerprinting |
-| `scan` | Strategy and mutation scanning |
-| `compare` | SQL true/false differential testing |
-| `verify` | Vulnerability-specific marker verification |
-| `send` | Send a real payload through a selected strategy |
-| `visibility` | Map parser visibility with benign markers |
-| `evolve` | Feedback-driven payload mutation |
-| `campaign` | Multi-job repeatable testing |
-| `preflight` | Offline campaign validation and request estimate |
-| `intelligence` | Fuse evidence into root causes and remediation guidance |
-| `window-scan` | Estimate body/context inspection boundaries |
-| `calibrate` | Model/rule drift detection |
-| `origin-scan` | Test explicitly supplied origin candidates |
-
-## Result Model
-
-| Field or verdict | Meaning |
-|---|---|
-| `BLOCKED` | WAF blocked the request |
-| `waf_bypassed` | WAF did not block; backend execution is not implied |
-| `backend_observed` | A marker appeared in body, header, or cookie |
-| `verified` | Marker appeared in a 2xx response body or a vulnerability oracle passed |
-| `PARSER_DIVERGENCE` | WAF passed the request and the backend observed the marker |
-| `VERIFIED_STABLE` | Campaign reached the required success count |
-
-## Project Structure
-
-```text
-wafprobe/
-  cli.py
-  engine.py
-  semantics.py
-  mutators.py
-  rawhttp.py
-  visibility.py
-  evolve.py
-  intelligence.py
-  send.py
-  campaign.py
-  fingerprint.py
-tests/
-docs/
-examples/
-assets/
+```bash
+fuckwaf compare \
+  --curl-file ./request.curl \
+  --param id \
+  --pair-set semantic \
+  --waf auto \
+  --authorized \
+  --emit-raw-requests
 ```
 
-## Documentation
+更激进的 SQL 语义规避矩阵：
 
-- [Quick start](docs/START_HERE.md)
-- [Full user guide](docs/USER_GUIDE.md)
-- [Portfolio and resume notes](PORTFOLIO.md)
+```bash
+fuckwaf compare \
+  --curl-file ./request.curl \
+  --param id \
+  --pair-set waf-evasion \
+  --profile deep \
+  --waf auto \
+  --authorized
+```
 
-## Testing
+## 命令列表
+
+| 命令 | 用途 |
+|---|---|
+| `wizard` | 交互式测试向导 |
+| `inspect` | 本地请求语义分析 |
+| `fingerprint` | WAF 与环境指纹 |
+| `scan` | 策略与变异扫描 |
+| `compare` | SQL true/false 差分 |
+| `verify` | 漏洞 Marker 验证 |
+| `send` | 按指定链路发送真实 Payload |
+| `visibility` | WAF/后端解析可见性矩阵 |
+| `evolve` | 反馈驱动的 Payload 演化 |
+| `campaign` | 批量、重复和断点恢复测试 |
+| `preflight` | Campaign 本地预检与请求量估算 |
+| `intelligence` | 根因与蓝队修复建议 |
+| `window-scan` | 检查窗口边界探测 |
+| `calibrate` | 模型或规则漂移检测 |
+| `origin-scan` | 明确提供的源站候选验证 |
+
+## 输出目录
+
+```text
+runs/<name>/
+├── report.json
+├── summary.md
+├── requests/
+├── responses/
+├── checkpoint.json
+└── evidence-manifest.json
+```
+
+请求、响应和报告应视为敏感数据，不要提交到公开仓库。
+
+## 项目结构
+
+```text
+wafprobe/       内部兼容 Python 包
+fuckwaf/        公开 Python 包入口
+tests/          63 项自动化测试
+docs/           中文快速开始与完整教程
+demo/           隔离本地演示环境
+assets/         README 视觉资产
+examples/       请求与 Campaign 示例
+```
+
+## 文档
+
+- [快速开始](docs/START_HERE.md)
+- [完整中文教程](docs/USER_GUIDE.md)
+- [English README](README.en.md)
+- [简历与项目介绍](PORTFOLIO.md)
+- [GitHub 发布说明](PUBLISHING.md)
+
+## 测试
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-The repository includes a GitHub Actions workflow for running the test suite.
+当前状态：
 
-## License
+```text
+63 tests passed
+Version 0.21.1
+```
+
+## 许可证
 
 MIT
-
