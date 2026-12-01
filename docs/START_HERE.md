@@ -1,103 +1,113 @@
-# Start Here
+# 快速开始
 
-## Interactive Wizard
+适用版本：`0.22.0`
 
-```bash
-python -m fuckwaf wizard
+## 1. 安装
+
+要求 Python 3.10 或更高版本。
+
+```powershell
+git clone https://github.com/ffdba/FuckWaf.git
+cd FuckWaf
+python -m pip install -e .
+python -m fuckwaf --version
 ```
 
-or:
+## 2. 启动可视化工作台
 
-```bash
-python fuckwaf_wizard.py
+```powershell
+python -m fuckwaf dashboard
 ```
 
-The wizard asks for:
-
-1. Authorization confirmation
-2. Raw `.http`, cURL, URL, or a local demo
-3. Action
-4. Parameter
-5. Payload
-6. WAF strategy
-7. Execution confirmation
-8. Report location
-
-## Prepare an Authorized Request
-
-Capture a request from Burp, Yakit, or browser developer tools.
-
-Recommended formats:
-
-- Raw HTTP request saved as `request.http`
-- Copy as cURL saved as `request.curl`
-
-## Inspect the Request
-
-```bash
-python -m fuckwaf inspect \
-  --curl-file ./request.curl \
-  --output ./runs/inspect
-```
-
-This identifies parameters, CSRF fields, authentication fields, body type, and protocol features without sending network traffic.
-
-## Fingerprint the WAF
-
-```bash
-python -m fuckwaf fingerprint \
-  --curl-file ./request.curl \
-  --authorized
-```
-
-## Map Parser Visibility
-
-```bash
-python -m fuckwaf visibility \
-  --curl-file ./request.curl \
-  --param id \
-  --location form \
-  --waf auto \
-  --output ./runs/visibility \
-  --authorized
-```
-
-Look for:
+终端会输出：
 
 ```text
-PARSER_DIVERGENCE
+READY url=http://127.0.0.1:63124/?token=... port=63124
 ```
 
-This means the WAF did not block the request and the backend observed the benign marker.
+在浏览器打开该地址即可。
 
-## Evolve a Blocked Payload
+## 3. 导入请求
 
-```bash
-python -m fuckwaf evolve \
-  --curl-file ./request.curl \
-  --param user_name \
-  --payload-type sqli \
-  --seed-payload "WAFLAB_EVOLVE' OR 1=1#" \
-  --marker WAFLAB_EVOLVE \
-  --visibility-report ./runs/visibility/visibility-report.json \
-  --max-attempts 16 \
-  --beam-width 4 \
-  --strategy-limit 1 \
-  --output ./runs/evolve \
+工作台支持三种输入：
+
+### URL
+
+填写完整 URL，选择请求方法。需要 Cookie、Authorization 或 JSON/Form 正文时，展开“请求头与正文”继续填写。
+
+### 原始 HTTP
+
+从 Burp 或 Yakit 直接复制完整请求，包括请求行、Host、Header、空行和正文。
+
+### cURL
+
+在 Burp、Yakit 或浏览器开发者工具中选择“Copy as cURL”，直接粘贴到页面。
+
+## 4. 解析参数
+
+点击 URL 输入框右侧的搜索按钮。页面会识别 Query、Form、JSON、Multipart、Cookie 等位置，并把优先级较高的参数填入“参数名”。
+
+参数不符合预期时，手工修改“参数名”即可。
+
+## 5. 选择测试模式
+
+- `智能检测`：先识别 WAF 基线，再自动选择参数并执行变异扫描。
+- `指纹识别`：只发送正常基线和良性探测请求，判断 WAF 类型。
+- `变异扫描`：按解析差异、压缩、分块、方法转换、HPP 等策略发送候选请求。
+- `直接发送`：按指定 payload 发送，用于验证已经发现的绕过链。
+
+首次使用建议选择 `智能检测`。Payload 留空时，工具会根据 Payload 类型自动生成带 marker 的测试值。
+
+## 6. 启动并查看结果
+
+1. 勾选“目标已获授权”。
+2. 点击“启动”。
+3. 在“实时事件”中查看每一次请求和判定。
+4. 点击任意带响应的记录，切换到“响应”查看状态码、Header 和正文。
+5. 任务完成后切换到“结果”查看结构化 JSON 和本地报告路径。
+
+HTTP 200 只表示服务器返回成功状态，不等于 WAF 被绕过或漏洞已经利用。重点查看：
+
+- `BLOCKED`：请求被 WAF 拦截。
+- `BYPASS_CANDIDATE`：WAF 判定与后端响应存在差异，需要人工复核。
+- `WAF_BYPASS_ONLY`：请求可能穿过 WAF，但没有证明后端执行。
+- `backend_observed`：响应中观察到了 marker。
+- `verified`：响应正文出现 marker，并满足漏洞验证条件。
+
+## 7. 导入代理池
+
+进入左侧“代理池”，每行填写一个代理：
+
+```text
+http://127.0.0.1:8080
+http://user:password@proxy.example:8080
+https://proxy.example:8443
+socks5://127.0.0.1:1080
+socks5://user:password@127.0.0.1:1080
+```
+
+可以点击“导入文件”读取 `.txt`，然后：
+
+1. 点击“连通性检查”确认代理端口是否可达。
+2. 点击“应用到测试”。
+3. 在“高级配置”中选择轮询或随机。
+4. 启动新任务。
+
+连通性检查只测试代理端口，不验证代理是否能访问目标站点。
+
+## 8. 命令行方式
+
+仍然可以使用原有命令：
+
+```powershell
+python -m fuckwaf fingerprint --curl-file .\request.curl --authorized
+
+python -m fuckwaf scan `
+  --curl-file .\request.curl `
+  --param id `
+  --payload "' OR 1=1--" `
+  --proxy-file .\proxies.txt `
   --authorized
 ```
 
-## Build an Intelligence Report
-
-```bash
-python -m fuckwaf intelligence \
-  --visibility ./runs/visibility/visibility-report.json \
-  --evolution ./runs/evolve/evolution-report.json \
-  --send ./runs/send/send-report.json \
-  --output ./runs/intelligence
-```
-
-## Full Guide
-
-See [USER_GUIDE.md](USER_GUIDE.md).
-
+完整教程见 [USER_GUIDE.md](USER_GUIDE.md)。

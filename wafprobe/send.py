@@ -5,7 +5,7 @@ import json
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import unquote, unquote_plus
 
 from .detector import Analysis, analyze_response
@@ -20,6 +20,7 @@ from .httpx_transport import Http2Client
 from .model import HttpRequest, HttpResponse
 from .mutators import Variant, VariantFactory
 from .parameters import ParameterTarget, set_parameter
+from .proxy import ProxyPool
 from .rawhttp import RawHttpClient, RawHttpOptions
 from .report import ReportWriter, fingerprint_dicts
 from .scope import ScopeGuard
@@ -62,6 +63,8 @@ def send_strategy(
     insecure: bool = False,
     http_version: str = "1.1",
     redact: bool = True,
+    proxy_pool: ProxyPool | None = None,
+    progress_callback: Callable[[str, str, dict[str, Any]], None] | None = None,
 ) -> SendResult:
     if not authorized:
         raise PermissionError("network sending requires --authorized")
@@ -76,9 +79,25 @@ def send_strategy(
     guard = ScopeGuard(allow_hosts or {request.host})
     guard.check(request)
     raw_client = RawHttpClient(
-        RawHttpOptions(timeout=timeout, insecure=insecure)
+        RawHttpOptions(
+            timeout=timeout,
+            insecure=insecure,
+            proxy_pool=proxy_pool,
+        )
     )
-    h2_client = Http2Client(timeout=timeout, insecure=insecure)
+    h2_client = Http2Client(
+        timeout=timeout,
+        insecure=insecure,
+        proxy_pool=proxy_pool,
+    )
+
+    def emit(event_type: str, message: str, data: dict[str, Any]) -> None:
+        if progress_callback is None:
+            return
+        try:
+            progress_callback(event_type, message, data)
+        except Exception:
+            return
 
     def send(candidate: HttpRequest, variant: Variant | None = None) -> HttpResponse:
         if http_version == "2":
@@ -98,11 +117,18 @@ def send_strategy(
             extra_headers=variant.extra_headers if variant else (),
         )
 
+    emit("phase", "发送正常请求基线", {"phase": "baseline", "url": request.url})
     baseline = send(request)
     if baseline.error:
         raise RuntimeError(f"baseline request failed: {baseline.error}")
+    emit(
+        "response",
+        f"基线响应 HTTP {baseline.status}",
+        {"phase": "baseline", "response": _ui_response(baseline)},
+    )
 
     control_request = set_parameter(request, target, payload, encoding="once")
+    emit("phase", "发送未变异阳性对照", {"phase": "control"})
     control = send(control_request)
     control_blocked = (
         is_blocked(control)
@@ -113,6 +139,16 @@ def send_strategy(
         fingerprint_response(baseline) + fingerprint_response(control)
     )
     profile = select_waf_profile(waf, fingerprints)
+    emit(
+        "profile",
+        f"识别策略：{profile.name}",
+        {
+            "profile": profile.key,
+            "profile_name": profile.name,
+            "fingerprints": fingerprint_dicts(fingerprints),
+            "control_blocked": control_blocked,
+        },
+    )
     factory = VariantFactory("balanced", waf=profile.key)
     attempts: list[dict[str, Any]] = []
     selected: dict[str, Any] | None = None
@@ -167,6 +203,19 @@ def send_strategy(
             "wire_request": _render_request(raw_client, variant),
         }
         attempts.append(item)
+        emit(
+            "attempt",
+            f"{strategy_name} · {analysis.verdict}",
+            {
+                "phase": "send",
+                "strategy": strategy_name,
+                "analysis": asdict(analysis),
+                "response": _ui_response(attack),
+                "waf_bypassed": waf_bypassed,
+                "backend_observed": backend_observed,
+                "verified": verified,
+            },
+        )
         if verified:
             selected = item
             break
@@ -293,6 +342,24 @@ def send_strategy(
     )
     markdown_path = output / "send-report.md"
     markdown_path.write_text(_markdown(report_payload), encoding="utf-8")
+    emit(
+        "complete",
+        f"发送完成：{selected_strategy} · {analysis.verdict}",
+        {
+            "strategy": selected_strategy,
+            "waf_profile": profile.key,
+            "waf_profile_name": profile.name,
+            "waf_bypassed": waf_bypassed,
+            "backend_observed": backend_observed,
+            "verified": verified,
+            "reports": {
+                "json": str(json_path),
+                "markdown": str(markdown_path),
+                "request": str(request_file),
+                "response": str(response_file),
+            },
+        },
+    )
 
     return SendResult(
         target=request.url,
@@ -320,6 +387,27 @@ def send_strategy(
             "control_response": control_response_file,
         },
     )
+
+
+def _ui_response(response: HttpResponse) -> dict[str, Any]:
+    sensitive = {"authorization", "cookie", "proxy-authorization", "set-cookie"}
+    return {
+        "status": response.status,
+        "reason": response.reason,
+        "http_version": response.http_version,
+        "elapsed_ms": round(response.elapsed_ms, 2),
+        "headers": [
+            {
+                "name": name,
+                "value": "<redacted>" if name.lower() in sensitive else value[:1000],
+            }
+            for name, value in response.headers[:80]
+        ],
+        "body_preview": response.text[:16000],
+        "body_length": len(response.body),
+        "error": response.error,
+        "via_proxy": response.via_proxy,
+    }
 
 
 def _is_verified(

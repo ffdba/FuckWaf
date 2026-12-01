@@ -7,9 +7,9 @@
 </p>
 
 <p align="center">
-  <img alt="版本" src="https://img.shields.io/badge/version-0.21.1-f1c75b">
+  <img alt="版本" src="https://img.shields.io/badge/version-0.22.0-f1c75b">
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-68a8ff">
-  <img alt="测试" src="https://img.shields.io/badge/tests-63-4ed6b8">
+  <img alt="测试" src="https://img.shields.io/badge/tests-69-4ed6b8">
   <img alt="许可证" src="https://img.shields.io/badge/license-MIT-f5f0e6">
   <img alt="仅限授权测试" src="https://img.shields.io/badge/use-authorized%20only-ff4d3d">
 </p>
@@ -58,6 +58,8 @@ WAF 解析结果 ≠ 后端解析结果
 - 批量 campaign、重复验证、checkpoint 和断点恢复
 - SHA256 证据清单、精确请求响应和红蓝共用根因报告
 - 面向新手的交互式向导
+- 本地 Web 可视化工作台，实时展示请求、响应、判定和报告
+- HTTP、HTTPS、SOCKS5 代理池导入、轮换和连通性检查
 
 ## 整体架构
 
@@ -121,6 +123,63 @@ python -m fuckwaf --help
 ```
 
 内部 Python 包名保留为 `wafprobe`，用于兼容旧代码；官方命令为 `fuckwaf`。
+
+## Web 可视化工作台
+
+<p align="center">
+  <img src="assets/dashboard.zh.png" alt="FuckWaf Web 工作台：请求输入、实时事件、HTTP 响应和结果报告" width="100%">
+</p>
+
+启动本地工作台：
+
+```bash
+fuckwaf dashboard
+```
+
+终端会输出类似下面的地址：
+
+```text
+READY url=http://127.0.0.1:63124/?token=... port=63124
+```
+
+打开该地址后可以直接使用页面：
+
+1. 选择 `URL`、`原始 HTTP` 或 `cURL` 输入方式。
+2. 粘贴目标请求，点击放大镜解析参数。
+3. 选择智能检测、指纹识别、变异扫描或直接发送。
+4. 勾选“目标已获授权”并点击“启动”。
+5. 在“实时事件”中查看每次请求，在“响应”中查看状态码、响应头和正文。
+6. 任务完成后在“结果”中查看结构化 JSON 和报告文件路径。
+
+工作台默认只监听 `127.0.0.1`，自动使用系统分配的空闲端口，并生成一次性访问令牌。不要把带令牌的地址发送给其他人。
+
+### 代理池
+
+进入左侧“代理池”，粘贴或导入代理列表：
+
+```text
+http://127.0.0.1:8080
+http://user:password@proxy.example:8080
+https://proxy.example:8443
+socks5://127.0.0.1:1080
+socks5://user:password@127.0.0.1:1080
+```
+
+支持逐行导入 `.txt`，也支持页面内直接编辑。点击“连通性检查”只验证代理端口是否可连接；点击“应用到测试”后，所有新任务按轮询或随机方式选择代理。
+
+命令行同样支持代理池：
+
+```bash
+fuckwaf scan \
+  --curl-file ./request.curl \
+  --param id \
+  --payload "' OR 1=1--" \
+  --proxy-file ./proxies.txt \
+  --proxy-mode round_robin \
+  --authorized
+```
+
+`scan`、`send` 和 `fingerprint` 均支持 `--proxy`、`--proxy-file` 和 `--proxy-mode`。
 
 ## 交互式向导
 
@@ -264,6 +323,7 @@ fuckwaf compare \
 | 命令 | 用途 |
 |---|---|
 | `wizard` | 交互式测试向导 |
+| `dashboard` | 本地 Web 可视化工作台 |
 | `inspect` | 本地请求语义分析 |
 | `fingerprint` | WAF 与环境指纹 |
 | `scan` | 策略与变异扫描 |
@@ -297,8 +357,9 @@ runs/<name>/
 
 ```text
 wafprobe/       内部兼容 Python 包
+  webui/        本地 Web 工作台页面
 fuckwaf/        公开 Python 包入口
-tests/          63 项自动化测试
+tests/          69 项自动化测试
 docs/           中文快速开始与完整教程
 demo/           隔离本地演示环境
 assets/         README 视觉资产
@@ -310,7 +371,6 @@ examples/       请求与 Campaign 示例
 - [快速开始](docs/START_HERE.md)
 - [完整中文教程](docs/USER_GUIDE.md)
 - [English README](README.en.md)
-- [简历与项目介绍](PORTFOLIO.md)
 - [GitHub 发布说明](PUBLISHING.md)
 
 ## 测试
@@ -322,8 +382,8 @@ python -m unittest discover -s tests -v
 当前状态：
 
 ```text
-63 tests passed
-Version 0.21.1
+69 tests passed
+Version 0.22.0
 ```
 
 ## 许可证

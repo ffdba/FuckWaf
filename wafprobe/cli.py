@@ -21,6 +21,7 @@ from .intelligence import build_intelligence_report
 from .originscan import scan_origins
 from .model import HttpRequest
 from .preflight import preflight_campaign
+from .proxy import load_proxy_pool
 from .parameters import (
     ParameterTarget,
     detect_parameter_location,
@@ -48,8 +49,27 @@ def build_parser() -> argparse.ArgumentParser:
     wizard = subparsers.add_parser("wizard", help="启动逐步提示的交互式测试向导")
     wizard.set_defaults(handler=handle_wizard)
 
+    dashboard = subparsers.add_parser(
+        "dashboard",
+        help="启动本地 Web 可视化测试工作台",
+    )
+    dashboard.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="监听地址，仅允许回环地址，默认 127.0.0.1",
+    )
+    dashboard.add_argument(
+        "--port",
+        type=int,
+        default=0,
+        help="监听端口，默认 0（由系统分配空闲端口）",
+    )
+    dashboard.add_argument("--output", help="Web 任务报告输出根目录")
+    dashboard.set_defaults(handler=handle_dashboard)
+
     scan = subparsers.add_parser("scan", help="执行基线、阳性对照和绕过候选扫描")
     _add_request_input(scan)
+    _add_proxy_options(scan)
     scan.add_argument("--param", required=True, help="目标参数名")
     scan.add_argument("--payload", required=True, help="用于授权的测试 payload")
     scan.add_argument(
@@ -112,6 +132,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="按指定的已发现绕过链直接发送危险 payload",
     )
     _add_request_input(send)
+    _add_proxy_options(send)
     send.add_argument("--param", required=True, help="目标参数名")
     send.add_argument("--payload", required=True, help="要交给后端执行的 payload")
     send.add_argument(
@@ -266,6 +287,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     fingerprint = subparsers.add_parser("fingerprint", help="识别响应和拦截页中的 WAF 指纹")
     _add_request_input(fingerprint)
+    _add_proxy_options(fingerprint)
     fingerprint.add_argument("--authorized", action="store_true", help="确认目标已获授权")
     fingerprint.add_argument("--timeout", type=float, default=12.0)
     fingerprint.add_argument("--http-version", choices=["1.1", "2"], default="1.1")
@@ -453,12 +475,33 @@ def _add_request_input(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--host", help="原始请求缺少 Host 时使用")
 
 
+def _add_proxy_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--proxy",
+        action="append",
+        default=[],
+        help="代理地址，可重复传入；支持 http、https、socks5",
+    )
+    parser.add_argument("--proxy-file", help="代理池文本文件，每行一个代理")
+    parser.add_argument(
+        "--proxy-mode",
+        choices=["round_robin", "random"],
+        default="round_robin",
+        help="代理选择方式，默认轮询",
+    )
+
+
 def handle_scan(args: argparse.Namespace) -> int:
     if not args.authorized:
         print("拒绝联网：请确认授权后显式传入 --authorized。", file=sys.stderr)
         return 2
     try:
         request = _load_request(args)
+        proxy_pool = load_proxy_pool(
+            proxy_values=args.proxy,
+            proxy_file=args.proxy_file,
+            mode=args.proxy_mode,
+        )
         location = args.location or detect_parameter_location(request, args.param)
         target = ParameterTarget(args.param, location)
         output = Path(args.output) if args.output else default_output_dir()
@@ -478,6 +521,7 @@ def handle_scan(args: argparse.Namespace) -> int:
             emit_raw_requests=args.emit_raw_requests,
             http_version=args.http_version,
             include_padding=not args.no_padding_variants,
+            proxy_pool=proxy_pool,
         )
         result = ScanEngine(
             request=request,
@@ -531,21 +575,45 @@ def handle_wizard(args: argparse.Namespace) -> int:
     return interactive_main()
 
 
+def handle_dashboard(args: argparse.Namespace) -> int:
+    from .dashboard import serve_dashboard
+
+    try:
+        return serve_dashboard(
+            host=args.host,
+            port=max(0, args.port),
+            output_root=args.output,
+        )
+    except (ValueError, OSError) as exc:
+        print(f"工作台启动失败：{exc}", file=sys.stderr)
+        return 1
+
+
 def handle_fingerprint(args: argparse.Namespace) -> int:
     if not args.authorized:
         print("拒绝联网：请确认授权后显式传入 --authorized。", file=sys.stderr)
         return 2
     try:
         request = _load_request(args)
+        proxy_pool = load_proxy_pool(
+            proxy_values=args.proxy,
+            proxy_file=args.proxy_file,
+            mode=args.proxy_mode,
+        )
         if args.http_version == "2":
             client = Http2Client(
                 timeout=max(1.0, args.timeout),
                 insecure=args.insecure,
+                proxy_pool=proxy_pool,
             )
             response = client.send(request)
         else:
             client = RawHttpClient(
-                RawHttpOptions(timeout=max(1.0, args.timeout), insecure=args.insecure)
+                RawHttpOptions(
+                    timeout=max(1.0, args.timeout),
+                    insecure=args.insecure,
+                    proxy_pool=proxy_pool,
+                )
             )
             response = client.send(request)
         responses = [response]
@@ -736,6 +804,11 @@ def handle_send(args: argparse.Namespace) -> int:
         return 2
     try:
         request = _load_request(args)
+        proxy_pool = load_proxy_pool(
+            proxy_values=args.proxy,
+            proxy_file=args.proxy_file,
+            mode=args.proxy_mode,
+        )
         location = args.location or detect_parameter_location(request, args.param)
         target = ParameterTarget(args.param, location)
         output = (
@@ -757,6 +830,7 @@ def handle_send(args: argparse.Namespace) -> int:
             insecure=args.insecure,
             http_version=args.http_version,
             redact=not args.include_secrets,
+            proxy_pool=proxy_pool,
         )
     except (ValueError, PermissionError, RuntimeError, OSError) as exc:
         print(f"发送失败：{exc}", file=sys.stderr)

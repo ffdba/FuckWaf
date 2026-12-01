@@ -1,35 +1,35 @@
-# Local Demo
+# 本地演示环境
 
-This directory contains a local, isolated demo environment:
+该目录包含隔离运行的本地演示：
 
-- `app.py`: intentionally vulnerable HTTP application on `127.0.0.1:19080`
-- `ml_waf_proxy.py`: light ML/ONNX WAF on `127.0.0.1:19082`
+- `app.py`：监听 `127.0.0.1:19080` 的测试应用。
+- `ml_waf_proxy.py`：监听 `127.0.0.1:19082` 的轻量 ML/ONNX WAF。
 
-It is included only for local testing and documentation. Do not expose it to a network.
+该环境只用于本地测试和文档演示，不要暴露到公网。
 
-## Install Demo Dependencies
+## 安装依赖
 
-```bash
+```powershell
 python -m pip install numpy onnxruntime requests
 ```
 
-## Start
+## 启动
 
-Terminal 1:
+终端 1：
 
-```bash
+```powershell
 cd demo
 python app.py
 ```
 
-Terminal 2:
+终端 2：
 
-```bash
+```powershell
 cd demo
 python ml_waf_proxy.py
 ```
 
-## Endpoints
+## 测试地址
 
 ```text
 http://127.0.0.1:19080/health
@@ -38,24 +38,25 @@ http://127.0.0.1:19082/product?id=1
 http://127.0.0.1:19082/search?q=hello
 ```
 
-The port `19082` service rejects some attack samples and forwards accepted requests to the application on `19080`.
+`19082` 会拦截部分攻击样本，并把放行的请求转发到 `19080`。
 
-## Wizard
+## 使用工作台或向导
 
-Start FuckWaf and choose the local demo source:
+```powershell
+python -m fuckwaf dashboard
+```
 
-```bash
+或：
+
+```powershell
 python -m fuckwaf wizard
 ```
 
-## Training
+## 重新训练模型
 
-Optional:
-
-```bash
+```powershell
 cd demo
 python mlwaf_train.py
 ```
 
-This retrains the small ONNX classifier and updates `mlwaf.onnx` and `mlwaf-metrics.json`.
-
+该命令会更新 `mlwaf.onnx` 和 `mlwaf-metrics.json`。

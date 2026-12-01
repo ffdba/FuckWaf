@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fuckwaf"
-version = "0.21.1"
+version = "0.22.0"
 description = "Authorized WAF differential probing and request mutation CLI"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -32,4 +32,11 @@ wafprobe = "wafprobe.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["wafprobe*", "fuckwaf*"]
+
+[tool.setuptools.package-data]
+wafprobe = [
+    "webui/*.html",
+    "webui/*.css",
+    "webui/*.js",
+]
 

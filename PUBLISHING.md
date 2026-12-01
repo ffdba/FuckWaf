@@ -1,60 +1,59 @@
-# Publishing to GitHub
+# GitHub 发布说明
 
-This directory is already a Git repository with an initial commit on `main`.
+当前仓库主分支为 `main`。
 
-## Create the Remote Repository
+## 创建远端仓库
 
-Create an empty GitHub repository. Do not initialize it with a README, license, or `.gitignore`.
+在 GitHub 创建空仓库，不要预先添加 README、许可证或 `.gitignore`。
 
-Repository description:
+推荐仓库简介：
 
 ```text
-Authorized WAF differential testing with parser-visibility mapping, adaptive payload evolution, campaign evidence, and red/blue reporting.
+FuckWaf：面向已授权安全测试的 WAF 差分智能测试平台，聚焦解析可见性、自适应 Payload 演化、可复现证据与红蓝共用根因分析。
 ```
 
-Suggested topics:
+推荐 Topics：
 
 ```text
 security, waf, penetration-testing, http, http2, fuzzing, differential-testing, python, security-testing
 ```
 
-## Push
+## 推送
 
-```bash
-cd <path-to-FuckWaf>
-git remote add origin https://github.com/<your-account>/FuckWaf.git
+```powershell
+cd .\FuckWaf
+git remote add origin https://github.com/<账号>/FuckWaf.git
 git push -u origin main
 ```
 
-## Before Making the Repository Public
+## 公开前检查
 
-Run:
-
-```bash
+```powershell
 git status
 git ls-files
 git diff --cached
 ```
 
-Confirm that no real target requests, cookies, CSRF tokens, authorization headers, API keys, or runtime evidence are present.
+确认仓库中不存在：
 
-`.gitignore` excludes:
+- 真实目标域名、生产请求或生产响应。
+- Cookie、CSRF Token、Authorization、JWT 或 API Key。
+- 运行日志、代理凭据、测试证据或与项目无关的个人材料。
+
+`.gitignore` 已排除：
 
 - `runs/`
-- `lab/runs/`
+- `web-runs/`
 - `*.http`
 - `*.curl`
 - `*.log`
 - `*.pid`
 - `secret.txt`
-- browser and Python cache artifacts
+- Python 与浏览器缓存
 
-## Release Tag
+## Release
 
-Optional:
-
-```bash
-git tag -a v0.21.1 -m "FuckWaf 0.21.1"
-git push origin v0.21.1
+```powershell
+git tag -a v0.22.0 -m "FuckWaf 0.22.0"
+git push origin v0.22.0
 ```
-

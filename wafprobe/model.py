@@ -133,6 +133,7 @@ class HttpResponse:
     elapsed_ms: float
     error: str | None = None
     http_version: str = "HTTP/1.1"
+    via_proxy: str | None = None
 
     def header_values(self, name: str) -> list[str]:
         lower = name.lower()

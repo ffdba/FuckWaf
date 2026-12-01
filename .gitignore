@@ -13,6 +13,7 @@ dist/
 # Runtime output and evidence can contain cookies, CSRF tokens and target data.
 runs/
 lab/runs/
+web-runs/
 wafprobe-results/
 *.http
 *.curl

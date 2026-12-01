@@ -83,6 +83,7 @@ class ReportWriter:
             "elapsed_ms": round(response.elapsed_ms, 2),
             "error": response.error,
             "http_version": response.http_version,
+            "via_proxy": response.via_proxy,
         }
 
     def attempt(

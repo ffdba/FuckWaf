@@ -7,9 +7,9 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.21.1-f1c75b">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.22.0-f1c75b">
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-68a8ff">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-63-4ed6b8">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-69-4ed6b8">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-f5f0e6">
   <img alt="Authorized only" src="https://img.shields.io/badge/use-authorized%20only-ff4d3d">
 </p>
@@ -42,6 +42,8 @@ The project does not assume that a request bypassed a WAF just because it return
 - Evidence manifests with SHA256 hashes
 - Red-team findings and blue-team remediation guidance in one report
 - Interactive beginner wizard
+- Local web workbench with real-time requests, responses, verdicts, and reports
+- HTTP, HTTPS, and SOCKS5 proxy pools with rotation and connectivity checks
 
 ## Architecture
 
@@ -78,6 +80,36 @@ python -m fuckwaf --help
 ```
 
 The internal Python package name remains `wafprobe` for backward compatibility. Both `fuckwaf` and `wafprobe` console entry points are installed.
+
+## Web Workbench
+
+<p align="center">
+  <img src="assets/dashboard.png" alt="FuckWaf web workbench with request input, live events, HTTP response, and reports" width="100%">
+</p>
+
+Start the local workbench:
+
+```bash
+fuckwaf dashboard
+```
+
+Open the `READY` URL printed in the terminal. The page accepts a URL, raw HTTP request, or cURL command, runs fingerprinting, scanning, or direct sending in a background job, and streams progress through Server-Sent Events.
+
+The workbench binds only to `127.0.0.1`, uses a random free port by default, and requires a generated local API token.
+
+## Proxy Pools
+
+Import one proxy per line in the web workbench or a text file:
+
+```text
+http://127.0.0.1:8080
+http://user:password@proxy.example:8080
+https://proxy.example:8443
+socks5://127.0.0.1:1080
+socks5://user:password@127.0.0.1:1080
+```
+
+CLI commands accept `--proxy`, `--proxy-file`, and `--proxy-mode` for `scan`, `send`, and `fingerprint`.
 
 ## Interactive Wizard
 
@@ -221,6 +253,7 @@ It also emits defensive recommendations.
 | Command | Purpose |
 |---|---|
 | `wizard` | Interactive workflow |
+| `dashboard` | Local web workbench |
 | `inspect` | Offline request semantic analysis |
 | `fingerprint` | WAF and environment fingerprinting |
 | `scan` | Strategy and mutation scanning |
@@ -252,6 +285,8 @@ It also emits defensive recommendations.
 ```text
 wafprobe/
   cli.py
+  dashboard.py
+  proxy.py
   engine.py
   semantics.py
   mutators.py
@@ -262,6 +297,7 @@ wafprobe/
   send.py
   campaign.py
   fingerprint.py
+  webui/
 tests/
 docs/
 examples/
@@ -273,7 +309,6 @@ assets/
 - [Chinese README](README.md)
 - [Quick start](docs/START_HERE.md)
 - [Full user guide](docs/USER_GUIDE.md)
-- [Portfolio and resume notes](PORTFOLIO.md)
 
 ## Testing
 

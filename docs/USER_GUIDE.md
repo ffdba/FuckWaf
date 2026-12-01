@@ -1,6 +1,6 @@
 # FuckWaf 详细使用教程
 
-适用版本：`0.21.1`
+适用版本：`0.22.0`
 
 ## 1. 先明确工具定位
 
@@ -21,7 +21,7 @@ FuckWaf 是一个面向已授权安全测试的 WAF 绕过与后端验证工具�
 - 不是自动打穿所有 WAF 的万能工具。
 - 不是未授权目标扫描器。
 - 不是只看 HTTP 200 就宣称漏洞成功的工具。
-- 不是 Web 图形界面，主要使用命令行。
+- 命令行与本地 Web 工作台共享同一套探测、变异和证据逻辑。
 - 不会自动扩大 Host 范围或枚举源站。
 
 ## 2. 安装和启动
@@ -64,7 +64,34 @@ fuckwaf --version
 python -m fuckwaf
 ```
 
-### 2.4 准备一个测试请求
+### 2.4 使用 Web 可视化工作台
+
+启动：
+
+```powershell
+python -m fuckwaf dashboard
+```
+
+终端会输出带访问令牌的本地地址：
+
+```text
+READY url=http://127.0.0.1:63124/?token=... port=63124
+```
+
+工作台默认只监听回环地址并使用随机空闲端口，不会占用本机已有服务端口。
+
+在页面中可以：
+
+1. 选择 `URL`、`原始 HTTP` 或 `cURL`。
+2. 点击搜索按钮解析参数。
+3. 选择智能检测、指纹识别、变异扫描或直接发送。
+4. 勾选授权确认并点击“启动”。
+5. 实时查看每个请求、HTTP 状态、WAF 判定和响应正文。
+6. 任务完成后查看结构化 JSON 和报告文件路径。
+
+“实时事件”中的每条响应都可以点击；点击后会自动切换到“响应”页签。
+
+### 2.5 准备一个测试请求
 
 从 Burp、Yakit 或浏览器开发者工具取得一个已授权请求，保存为：
 
@@ -85,6 +112,38 @@ python -m fuckwaf inspect `
   --curl-file .\request.curl `
   --output .\runs\inspect
 ```
+
+### 2.6 使用代理池
+
+Web 工作台左侧“代理池”支持粘贴或导入 `.txt`：
+
+```text
+http://127.0.0.1:8080
+http://user:password@proxy.example:8080
+https://proxy.example:8443
+socks5://127.0.0.1:1080
+socks5://user:password@127.0.0.1:1080
+```
+
+点击“连通性检查”会测试代理端口是否可连接，点击“应用到测试”后，新任务会按轮询或随机方式选择代理。
+
+命令行示例：
+
+```powershell
+python -m fuckwaf scan `
+  --curl-file .\request.curl `
+  --param id `
+  --payload "' OR 1=1--" `
+  --proxy-file .\proxies.txt `
+  --proxy-mode round_robin `
+  --authorized
+```
+
+`scan`、`send`、`fingerprint` 支持：
+
+- `--proxy`：重复传入单个代理。
+- `--proxy-file`：读取每行一个代理的文本文件。
+- `--proxy-mode round_robin|random`：轮询或随机选择。
 
 ## 3. 最重要的基础概念
 
@@ -1218,6 +1277,9 @@ parameter 'id' was not found; pass --location
 # 版本
 python -m fuckwaf --version
 
+# 可视化工作台
+python -m fuckwaf dashboard
+
 # WAF 指纹
 python -m fuckwaf fingerprint --request .\request.http --scheme https --authorized
 
@@ -1232,6 +1294,9 @@ python -m fuckwaf verify --request .\request.http --param q --vuln xss --waf aut
 
 # 直接发送
 python -m fuckwaf send --request .\request.http --param id --payload "1 UNION SELECT 4,'WAFLAB_PWN',99" --waf auto --expect-marker WAFLAB_PWN --authorized
+
+# 使用代理池
+python -m fuckwaf scan --request .\request.http --param id --payload "' OR 1=1--" --proxy-file .\proxies.txt --authorized
 
 # 计划预检
 python -m fuckwaf preflight --plan .\campaign-plan.json --output .\runs\preflight

@@ -7,6 +7,7 @@ import shlex
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+from . import __version__
 from .model import HttpRequest
 
 
@@ -97,7 +98,7 @@ def request_from_url(url: str, *, method: str = "GET") -> HttpRequest:
         target=target,
         headers=[
             ("Host", host),
-            ("User-Agent", "FuckWaf/0.21.1"),
+            ("User-Agent", f"FuckWaf/{__version__}"),
             ("Accept", "*/*"),
             ("Connection", "close"),
         ],

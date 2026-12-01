@@ -1,29 +1,28 @@
-# Security Policy
+# 安全策略
 
-FuckWaf is intended only for authorized security testing.
+FuckWaf 仅用于已授权的安全测试。
 
-## Scope
+## 使用边界
 
-Use the project only when:
+只有满足以下条件时才可以使用本项目：
 
-- The target is owned by you or explicitly included in an authorized engagement.
-- Request volume and testing windows have been approved.
-- State-changing, upload, command execution, and authentication tests are allowed.
+- 目标归你所有，或已明确列入授权测试范围。
+- 请求数量、测试时间窗口和频率已经获得批准。
+- 已确认允许执行写入、上传、命令执行和认证相关验证。
 
-Every network command requires the explicit `--authorized` flag.
+所有联网命令都必须显式传入 `--authorized`。Web 工作台启动任务前也必须勾选授权确认。
 
-## Sensitive Data
+## 敏感数据
 
-Do not commit:
+不要提交或公开：
 
-- Cookies, CSRF tokens, authorization headers, or API keys.
-- Raw requests from production systems.
-- Captured responses containing personal or confidential data.
-- Runtime output under `runs/` or `lab/runs/`.
+- Cookie、CSRF Token、Authorization Header 或 API Key。
+- 生产系统导出的原始请求。
+- 包含个人或机密信息的响应正文。
+- `runs/`、`web-runs/` 或其他运行证据目录。
 
-The repository `.gitignore` excludes common sensitive artifacts, but contributors are responsible for reviewing changes before committing.
+仓库的 `.gitignore` 已排除常见敏感文件，但提交前仍必须人工检查变更。
 
-## Reporting Vulnerabilities in FuckWaf
+## 报告 FuckWaf 自身漏洞
 
-Please report security issues privately to the repository maintainer instead of opening a public issue with exploit details.
-
+发现本项目漏洞时，请私下联系维护者，不要在公开 Issue 中附带可直接利用的细节、真实目标数据或凭据。

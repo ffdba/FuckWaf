@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>FuckWaf 工作台</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="rail">
+      <div class="brand">
+        <span class="brand-mark">FW</span>
+        <span class="brand-name">FuckWaf</span>
+      </div>
+      <nav class="rail-nav" aria-label="主导航">
+        <button class="rail-item is-active" type="button" data-view="workspace" title="测试工作台">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg>
+          <span>工作台</span>
+        </button>
+        <button class="rail-item" type="button" data-view="proxies" title="代理池">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+          <span>代理池</span>
+          <span class="rail-count" id="railProxyCount">0</span>
+        </button>
+      </nav>
+      <div class="rail-footer">
+        <span class="status-dot" id="serverDot"></span>
+        <span id="versionLabel">v0.22.0</span>
+      </div>
+    </aside>
+
+    <main class="main-shell">
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">测试工作台</h1>
+          <p id="pageSubtitle">HTTP / HTTP2 / Parser Differential</p>
+        </div>
+        <div class="topbar-actions">
+          <span class="badge badge-muted" id="connectionBadge">本地服务</span>
+          <span class="badge" id="jobBadge">空闲</span>
+        </div>
+      </header>
+
+      <section class="view is-active" id="workspaceView">
+        <div class="workbench">
+          <section class="panel request-panel" aria-label="请求配置">
+            <div class="panel-heading">
+              <div>
+                <h2>请求</h2>
+                <span class="eyebrow">REQUEST</span>
+              </div>
+              <button class="icon-button" type="button" id="resetRequestButton" title="清空请求">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              </button>
+            </div>
+
+            <div class="segmented" id="inputTabs" role="tablist" aria-label="请求输入类型">
+              <button class="segmented-item is-active" type="button" data-input="url">URL</button>
+              <button class="segmented-item" type="button" data-input="raw">原始 HTTP</button>
+              <button class="segmented-item" type="button" data-input="curl">cURL</button>
+            </div>
+
+            <div class="input-pane is-active" data-input-pane="url">
+              <div class="url-row">
+                <select id="methodInput" aria-label="HTTP 方法" title="HTTP 方法">
+                  <option>GET</option>
+                  <option>POST</option>
+                  <option>PUT</option>
+                  <option>PATCH</option>
+                  <option>DELETE</option>
+                  <option>OPTIONS</option>
+                </select>
+                <input id="urlInput" type="url" spellcheck="false" placeholder="https://example.com/api?id=1" autocomplete="off">
+                <button class="icon-button" type="button" id="inspectButton" title="解析请求">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                </button>
+              </div>
+              <details class="advanced-block">
+                <summary>请求头与正文</summary>
+                <div class="field-grid">
+                  <label class="field field-span">
+                    <span>请求头</span>
+                    <textarea id="headersInput" rows="5" spellcheck="false" placeholder="Content-Type: application/json"></textarea>
+                  </label>
+                  <label class="field field-span">
+                    <span>请求正文</span>
+                    <textarea id="bodyInput" rows="7" spellcheck="false" placeholder='{"id":"1"}'></textarea>
+                  </label>
+                </div>
+              </details>
+            </div>
+
+            <div class="input-pane" data-input-pane="raw">
+              <label class="field">
+                <span>原始 HTTP 请求</span>
+                <textarea class="code-editor" id="rawInput" spellcheck="false" placeholder="POST /api HTTP/1.1&#10;Host: example.com&#10;Content-Type: application/json&#10;&#10;{&quot;id&quot;:&quot;1&quot;}"></textarea>
+              </label>
+              <label class="field compact-field">
+                <span>协议</span>
+                <select id="rawSchemeInput">
+                  <option value="https">HTTPS</option>
+                  <option value="http">HTTP</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="input-pane" data-input-pane="curl">
+              <label class="field">
+                <span>cURL 命令</span>
+                <textarea class="code-editor" id="curlInput" spellcheck="false" placeholder="curl 'https://example.com/api?id=1' -H 'Accept: application/json'"></textarea>
+              </label>
+            </div>
+
+            <div class="section-divider"></div>
+
+            <div class="section-label-row">
+              <span class="section-label">测试模式</span>
+              <span class="inline-status" id="inputHint">等待解析</span>
+            </div>
+            <div class="mode-grid" id="actionTabs" role="tablist" aria-label="测试模式">
+              <button class="mode-item is-active" type="button" data-action="auto">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3-1.9 5.8L4 10.7l5.9 1.9L12 18l2.1-5.4L20 10.7l-6.1-1.9Z"/><path d="M5 19h4"/><path d="M15 19h4"/></svg>
+                <span>智能检测</span>
+              </button>
+              <button class="mode-item" type="button" data-action="fingerprint">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M9 12h6"/></svg>
+                <span>指纹识别</span>
+              </button>
+              <button class="mode-item" type="button" data-action="scan">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/><path d="M8 11h6"/></svg>
+                <span>变异扫描</span>
+              </button>
+              <button class="mode-item" type="button" data-action="send">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+                <span>直接发送</span>
+              </button>
+            </div>
+
+            <div class="field-grid test-options">
+              <label class="field">
+                <span>参数名</span>
+                <input id="parameterInput" type="text" spellcheck="false" placeholder="自动选择">
+              </label>
+              <label class="field">
+                <span>Payload 类型</span>
+                <select id="payloadTypeInput">
+                  <option value="sqli">SQLi</option>
+                  <option value="xss">XSS</option>
+                  <option value="cmd">命令注入</option>
+                  <option value="traversal">路径穿越</option>
+                  <option value="ssti">SSTI</option>
+                  <option value="generic">通用</option>
+                </select>
+              </label>
+              <label class="field field-span">
+                <span>Payload</span>
+                <textarea id="payloadInput" rows="3" spellcheck="false" placeholder="留空时自动生成"></textarea>
+              </label>
+              <label class="field">
+                <span>Marker</span>
+                <input id="markerInput" type="text" spellcheck="false" placeholder="自动生成">
+              </label>
+              <label class="field">
+                <span>WAF 策略</span>
+                <select id="wafInput">
+                  <option value="auto">自动识别</option>
+                  <option value="safeline">长亭雷池</option>
+                  <option value="aliyun">阿里云 WAF</option>
+                  <option value="tencent">腾讯云 WAF</option>
+                  <option value="huawei">华为云 WAF</option>
+                  <option value="dbapp">安恒明御</option>
+                  <option value="nsfocus">绿盟 WAF</option>
+                  <option value="sangfor">深信服 WAF</option>
+                  <option value="cloudflare">Cloudflare</option>
+                  <option value="ai">AI / LLM WAF</option>
+                  <option value="ml">轻量 ML WAF</option>
+                  <option value="generic">通用</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>HTTP</span>
+                <select id="httpVersionInput">
+                  <option value="1.1">HTTP/1.1</option>
+                  <option value="2">HTTP/2</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>请求上限</span>
+                <input id="maxRequestsInput" type="number" min="3" max="300" value="40">
+              </label>
+              <label class="field">
+                <span>请求间隔</span>
+                <input id="delayInput" type="number" min="0" max="10" step="0.1" value="0.2">
+              </label>
+              <label class="field">
+                <span>超时（秒）</span>
+                <input id="timeoutInput" type="number" min="1" max="120" step="1" value="12">
+              </label>
+            </div>
+
+            <details class="advanced-block">
+              <summary>高级配置</summary>
+              <div class="field-grid">
+                <label class="field">
+                  <span>扫描档位</span>
+                  <select id="profileInput">
+                    <option value="quick">quick</option>
+                    <option value="balanced" selected>balanced</option>
+                    <option value="deep">deep</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>代理轮换</span>
+                  <select id="proxyModeInput">
+                    <option value="round_robin">轮询</option>
+                    <option value="random">随机</option>
+                  </select>
+                </label>
+                <label class="toggle-row field-span">
+                  <input id="useProxyInput" type="checkbox">
+                  <span class="toggle"></span>
+                  <span>启用当前代理池</span>
+                  <strong id="proxySelectionLabel">未导入</strong>
+                </label>
+                <label class="toggle-row field-span">
+                  <input id="insecureInput" type="checkbox">
+                  <span class="toggle"></span>
+                  <span>忽略 TLS 证书错误</span>
+                </label>
+              </div>
+            </details>
+
+            <div class="run-bar">
+              <label class="authorization-check">
+                <input id="authorizedInput" type="checkbox">
+                <span>目标已获授权</span>
+              </label>
+              <button class="primary-button" type="button" id="startButton">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7Z"/></svg>
+                <span>启动</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="results-shell" aria-label="测试结果">
+            <div class="stats-strip">
+              <div class="stat">
+                <span>请求</span>
+                <strong id="statRequests">0</strong>
+              </div>
+              <div class="stat">
+                <span>拦截</span>
+                <strong id="statBlocked">0</strong>
+              </div>
+              <div class="stat">
+                <span>候选</span>
+                <strong id="statCandidates">0</strong>
+              </div>
+              <div class="stat">
+                <span>验证</span>
+                <strong id="statVerified">0</strong>
+              </div>
+              <div class="stat">
+                <span>代理</span>
+                <strong id="statProxies">0</strong>
+              </div>
+            </div>
+
+            <section class="panel result-panel">
+              <div class="result-toolbar">
+                <div class="segmented compact-segmented" id="resultTabs" role="tablist" aria-label="结果类型">
+                  <button class="segmented-item is-active" type="button" data-result="events">实时事件</button>
+                  <button class="segmented-item" type="button" data-result="response">响应</button>
+                  <button class="segmented-item" type="button" data-result="report">结果</button>
+                </div>
+                <div class="job-state">
+                  <span class="job-pulse" id="jobPulse"></span>
+                  <span id="jobStateText">等待任务</span>
+                </div>
+              </div>
+
+              <div class="result-pane is-active" data-result-pane="events">
+                <div class="empty-state" id="eventsEmpty">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h7"/></svg>
+                  <span>暂无事件</span>
+                </div>
+                <div class="event-stream" id="eventStream"></div>
+              </div>
+
+              <div class="result-pane" data-result-pane="response">
+                <div class="empty-state" id="responseEmpty">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>
+                  <span>等待响应</span>
+                </div>
+                <div class="response-view" id="responseView" hidden>
+                  <div class="response-summary">
+                    <span class="status-code" id="responseStatus">-</span>
+                    <span id="responseReason">-</span>
+                    <span class="response-meta" id="responseMeta"></span>
+                  </div>
+                  <div class="response-body-tabs">
+                    <button class="mini-tab is-active" type="button" data-response-tab="body">正文</button>
+                    <button class="mini-tab" type="button" data-response-tab="headers">响应头</button>
+                  </div>
+                  <pre class="response-code is-active" id="responseBody" data-response-pane="body"></pre>
+                  <div class="headers-table" id="responseHeaders" data-response-pane="headers" hidden></div>
+                </div>
+              </div>
+
+              <div class="result-pane" data-result-pane="report">
+                <div class="empty-state" id="reportEmpty">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+                  <span>等待结果</span>
+                </div>
+                <div class="report-view" id="reportView" hidden>
+                  <div class="report-actions">
+                    <button class="secondary-button" type="button" id="copyReportButton">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                      复制 JSON
+                    </button>
+                  </div>
+                  <pre class="report-code" id="reportJson"></pre>
+                </div>
+              </div>
+            </section>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="proxiesView">
+        <div class="proxy-layout">
+          <section class="panel proxy-editor">
+            <div class="panel-heading">
+              <div>
+                <h2>代理池</h2>
+                <span class="eyebrow">PROXY POOL</span>
+              </div>
+              <button class="secondary-button" type="button" id="importProxyButton">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+                导入文件
+              </button>
+              <input id="proxyFileInput" type="file" accept=".txt,.csv,text/plain" hidden>
+            </div>
+            <label class="field">
+              <span>代理列表</span>
+              <textarea class="code-editor proxy-textarea" id="proxyTextarea" spellcheck="false" placeholder="http://127.0.0.1:8080&#10;socks5://user:pass@127.0.0.1:1080"></textarea>
+            </label>
+            <div class="proxy-actions">
+              <button class="secondary-button" type="button" id="checkProxiesButton">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                连通性检查
+              </button>
+              <button class="primary-button" type="button" id="applyProxiesButton">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                应用到测试
+              </button>
+            </div>
+          </section>
+
+          <section class="panel proxy-list-panel">
+            <div class="panel-heading">
+              <div>
+                <h2>状态</h2>
+                <span class="eyebrow" id="proxySummary">0 个代理</span>
+              </div>
+              <button class="icon-button" type="button" id="clearProxiesButton" title="清空代理池">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+              </button>
+            </div>
+            <div class="proxy-list" id="proxyList">
+              <div class="empty-state">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+                <span>代理池为空</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,21 +1,34 @@
-# Changelog
+# 更新记录
+
+## 0.22.0
+
+- 新增本地 Web 可视化工作台。
+- 支持 URL、原始 HTTP 和 cURL 三种请求输入。
+- 支持智能检测、指纹识别、变异扫描和直接发送四种任务模式。
+- 使用 Server-Sent Events 实时显示请求进度、HTTP 响应、WAF 判定和报告结果。
+- 新增 HTTP、HTTPS、SOCKS5 代理池导入、轮换和连通性检查。
+- 新增代理用户名密码认证、HTTP CONNECT 隧道和 SOCKS5 协议支持。
+- 命令行 `scan`、`send`、`fingerprint` 新增 `--proxy`、`--proxy-file` 和 `--proxy-mode`。
+- 移除与运行无关的个人材料。
+- 主要公开说明统一为中文，保留英文 README。
+- 自动化测试增加到 69 项。
 
 ## 0.21.1
 
-- Added request semantic analysis with `inspect`.
-- Added red/blue intelligence reporting with `intelligence`.
-- Added parser visibility mapping with `visibility`.
-- Added feedback-driven payload evolution with `evolve`.
-- Added type-specific mutation families for SQLi, XSS, command injection, traversal, and SSTI.
-- Added explicit `waf_bypassed`, `backend_observed`, and marker-location reporting.
-- Added campaign checkpoint/resume and SHA256 evidence manifests.
-- Added support for raw HTTP and cURL import.
-- Added WAF signatures for SafeLine nonstandard status pages and custom HTTP 200 anti-automation pages.
-- Added 63 automated tests.
+- 新增 `inspect` 请求语义分析。
+- 新增 `intelligence` 红蓝共用根因报告。
+- 新增 `visibility` 解析可见性探测。
+- 新增 `evolve` 反馈驱动 Payload 演化。
+- 新增 SQLi、XSS、命令注入、路径穿越和 SSTI 专用变异族。
+- 明确区分 `waf_bypassed`、`backend_observed` 和 marker 位置。
+- 新增 Campaign 断点恢复与 SHA256 证据清单。
+- 新增原始 HTTP 与 cURL 导入。
+- 新增 SafeLine 非标准状态页和 HTTP 200 自定义反自动化页面识别。
+- 自动化测试增加到 63 项。
 
-## Earlier Versions
+## 早期版本
 
-- Initial scan, compare, verify, send, fingerprint, origin-scan, window-scan, and calibrate workflows.
-- HTTP/2, chunked transfer, gzip/deflate, multipart, HPP, and adaptive strategy combinations.
-- Interactive wizard and detailed documentation.
+- 初始 scan、compare、verify、send、fingerprint、origin-scan、window-scan 和 calibrate 工作流。
+- HTTP/2、Chunked、gzip/deflate、Multipart、HPP 和自适应策略组合。
+- 交互式向导和详细中文文档。
 

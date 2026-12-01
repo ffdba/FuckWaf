@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Iterable
 
 from .model import HttpRequest, HttpResponse
+from .proxy import ProxyError, ProxyPool, http_proxy_connect, socks5_connect
 
 
 class RawHttpError(RuntimeError):
@@ -21,6 +22,7 @@ class RawHttpOptions:
     insecure: bool = False
     max_response_bytes: int = 2 * 1024 * 1024
     chunk_size: int = 3
+    proxy_pool: ProxyPool | None = None
 
 
 class RawHttpClient:
@@ -41,6 +43,22 @@ class RawHttpClient:
         connect_port: int | None = None,
     ) -> HttpResponse:
         started = time.perf_counter()
+        proxy = self.options.proxy_pool.next() if self.options.proxy_pool else None
+        proxy_label = proxy.label if proxy else None
+        absolute_form = bool(
+            proxy
+            and request.scheme.lower() == "http"
+            and proxy.scheme in {"http", "https"}
+        )
+        proxy_headers = list(extra_headers or [])
+        if (
+            absolute_form
+            and proxy
+            and proxy.proxy_authorization
+        ):
+            proxy_headers.append(
+                ("Proxy-Authorization", proxy.proxy_authorization)
+            )
         wire = self.render(
             request,
             chunked=chunked,
@@ -48,23 +66,45 @@ class RawHttpClient:
             deflate_body=deflate_body,
             chunk_size=chunk_size,
             chunk_style=chunk_style,
-            extra_headers=extra_headers,
+            extra_headers=proxy_headers,
+            absolute_form=absolute_form,
         )
 
         sock: socket.socket | None = None
         try:
             raw_sock = socket.create_connection(
                 (
-                    connect_host or request.host,
-                    connect_port or request.port,
+                    proxy.host if proxy else (connect_host or request.host),
+                    proxy.port if proxy else (connect_port or request.port),
                 ),
                 timeout=self.options.timeout,
             )
-            if request.scheme.lower() == "https":
-                context = ssl.create_default_context()
-                if self.options.insecure:
-                    context.check_hostname = False
-                    context.verify_mode = ssl.CERT_NONE
+            context = ssl.create_default_context()
+            if self.options.insecure:
+                context.check_hostname = False
+                context.verify_mode = ssl.CERT_NONE
+
+            if proxy and proxy.scheme == "https":
+                sock = context.wrap_socket(raw_sock, server_hostname=proxy.host)
+            else:
+                sock = raw_sock
+
+            if proxy and proxy.scheme in {"socks5", "socks5h"}:
+                socks5_connect(
+                    sock,
+                    proxy,
+                    connect_host or request.host,
+                    connect_port or request.port,
+                )
+            elif proxy and request.scheme.lower() == "https":
+                http_proxy_connect(
+                    sock,
+                    proxy,
+                    connect_host or request.host,
+                    connect_port or request.port,
+                )
+                sock = context.wrap_socket(sock, server_hostname=request.host)
+            elif not proxy and request.scheme.lower() == "https":
                 sock = context.wrap_socket(raw_sock, server_hostname=request.host)
             else:
                 sock = raw_sock
@@ -73,8 +113,9 @@ class RawHttpClient:
             sock.sendall(wire)
             response = read_response(sock, self.options.max_response_bytes)
             response.elapsed_ms = (time.perf_counter() - started) * 1000
+            response.via_proxy = proxy_label
             return response
-        except (OSError, ssl.SSLError, RawHttpError) as exc:
+        except (OSError, ssl.SSLError, RawHttpError, ProxyError) as exc:
             elapsed = (time.perf_counter() - started) * 1000
             return HttpResponse(
                 status=None,
@@ -83,6 +124,7 @@ class RawHttpClient:
                 body=b"",
                 elapsed_ms=elapsed,
                 error=f"{type(exc).__name__}: {exc}",
+                via_proxy=proxy_label,
             )
         finally:
             if sock is not None:
@@ -101,6 +143,7 @@ class RawHttpClient:
         chunk_size: int | None = None,
         chunk_style: str = "standard",
         extra_headers: Iterable[tuple[str, str]] | None = None,
+        absolute_form: bool = False,
     ) -> bytes:
         body = request.body
         send_request = request.clone()
@@ -121,6 +164,7 @@ class RawHttpClient:
             chunked=chunked,
             chunk_size=chunk_size or self.options.chunk_size,
             chunk_style=chunk_style,
+            absolute_form=absolute_form,
         )
 
 
@@ -131,6 +175,7 @@ def build_request_bytes(
     chunked: bool = False,
     chunk_size: int = 3,
     chunk_style: str = "standard",
+    absolute_form: bool = False,
 ) -> bytes:
     body = request.body if body is None else body
     builder = request.clone()
@@ -150,7 +195,12 @@ def build_request_bytes(
         builder.set_header("Content-Length", str(len(body)))
         body_bytes = body
 
-    head = bytearray(builder.request_line())
+    request_line = (
+        f"{builder.method} {builder.url} {builder.version}\r\n"
+        if absolute_form
+        else builder.request_line().decode("latin-1")
+    )
+    head = bytearray(request_line.encode("latin-1"))
     for name, value in builder.headers:
         head.extend(f"{name}: {value}\r\n".encode("latin-1", errors="replace"))
     head.extend(b"\r\n")

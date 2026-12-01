@@ -8,6 +8,7 @@ from typing import Iterable
 import httpx
 
 from .model import HttpRequest, HttpResponse
+from .proxy import ProxyPool
 
 
 class Http2Client:
@@ -17,10 +18,12 @@ class Http2Client:
         timeout: float = 12.0,
         insecure: bool = False,
         max_response_bytes: int = 2 * 1024 * 1024,
+        proxy_pool: ProxyPool | None = None,
     ) -> None:
         self.timeout = timeout
         self.insecure = insecure
         self.max_response_bytes = max_response_bytes
+        self.proxy_pool = proxy_pool
 
     def send(
         self,
@@ -31,6 +34,18 @@ class Http2Client:
         extra_headers: Iterable[tuple[str, str]] | None = None,
     ) -> HttpResponse:
         started = time.perf_counter()
+        proxy = self.proxy_pool.next() if self.proxy_pool else None
+        proxy_label = proxy.label if proxy else None
+        if proxy and proxy.scheme.startswith("socks5"):
+            return HttpResponse(
+                status=None,
+                reason="",
+                headers=[],
+                body=b"",
+                elapsed_ms=(time.perf_counter() - started) * 1000,
+                error="SOCKS5 proxy is not supported with HTTP/2; use HTTP/1.1",
+                via_proxy=proxy_label,
+            )
         body = request.body
         headers: dict[str, str] = {}
         for name, value in request.headers:
@@ -52,6 +67,8 @@ class Http2Client:
                 verify=not self.insecure,
                 follow_redirects=False,
                 timeout=self.timeout,
+                proxy=proxy.httpx_url if proxy else None,
+                trust_env=False,
             ) as client:
                 response = client.request(
                     request.method,
@@ -67,6 +84,7 @@ class Http2Client:
                 body=response.content[: self.max_response_bytes],
                 elapsed_ms=elapsed,
                 http_version=response.http_version,
+                via_proxy=proxy_label,
             )
         except (httpx.HTTPError, OSError) as exc:
             return HttpResponse(
@@ -76,4 +94,5 @@ class Http2Client:
                 body=b"",
                 elapsed_ms=(time.perf_counter() - started) * 1000,
                 error=f"{type(exc).__name__}: {exc}",
+                via_proxy=proxy_label,
             )

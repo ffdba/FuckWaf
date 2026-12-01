@@ -4,6 +4,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any, Callable
 
 from .detector import Analysis, analyze_response
 from .fingerprint import (
@@ -17,6 +18,7 @@ from .httpx_transport import Http2Client
 from .model import HttpRequest, HttpResponse
 from .mutators import Variant, VariantFactory, variant_fingerprint
 from .parameters import ParameterTarget, set_parameter
+from .proxy import ProxyPool
 from .rawhttp import RawHttpClient, RawHttpOptions
 from .report import ReportWriter, ScanReport, fingerprint_dicts
 from .scope import ScopeGuard
@@ -42,6 +44,8 @@ class ScanOptions:
     emit_passed_requests: bool = False
     http_version: str = "1.1"
     include_padding: bool = True
+    proxy_pool: ProxyPool | None = None
+    progress_callback: Callable[[str, str, dict[str, Any]], None] | None = None
 
 
 @dataclass
@@ -75,23 +79,38 @@ class ScanEngine:
                 timeout=options.timeout,
                 insecure=options.insecure,
                 max_response_bytes=options.max_response_bytes,
+                proxy_pool=options.proxy_pool,
             )
         )
         self.httpx_client = Http2Client(
             timeout=options.timeout,
             insecure=options.insecure,
             max_response_bytes=options.max_response_bytes,
+            proxy_pool=options.proxy_pool,
         )
         self.writer = ReportWriter(self.output_dir, redact=options.redact)
 
     def run(self) -> ScanResult:
         self.guard.check(self.request)
+        self._emit(
+            "phase",
+            "开始建立正常请求基线",
+            {"phase": "baseline", "url": self.request.url},
+        )
         started_at = datetime.now().astimezone().isoformat(timespec="seconds")
         baseline = self._send_request(self.request)
         if baseline.error:
             raise RuntimeError(f"baseline request failed: {baseline.error}")
         if is_blocked(baseline):
             raise RuntimeError("baseline request is already blocked; stop to avoid noise")
+        self._emit(
+            "response",
+            f"基线响应 HTTP {baseline.status}",
+            {
+                "phase": "baseline",
+                "response": _response_payload(baseline),
+            },
+        )
 
         fingerprints = fingerprint_response(baseline)
         control_variant = Variant(
@@ -104,6 +123,14 @@ class ScanEngine:
         )
         self._sleep()
         control_response = self._send_variant(control_variant)
+        self._emit(
+            "response",
+            f"阳性对照响应 HTTP {control_response.status}",
+            {
+                "phase": "control",
+                "response": _response_payload(control_response),
+            },
+        )
         control_analysis = analyze_response(
             control_response,
             baseline=baseline,
@@ -153,6 +180,16 @@ class ScanEngine:
                 "analysis": control_analysis.__dict__,
             },
         )
+        self._emit(
+            "profile",
+            f"识别策略：{selected_profile.name}",
+            {
+                "profile": selected_profile.key,
+                "profile_name": selected_profile.name,
+                "fingerprints": fingerprint_dicts(fingerprints),
+                "planned_variants": max(0, len(variants) - 1),
+            },
+        )
 
         sent = 2
         block_streak = 0
@@ -188,6 +225,20 @@ class ScanEngine:
                     response=response,
                     analysis=analysis,
                 )
+            )
+            self._emit(
+                "attempt",
+                f"{variant.description} · {analysis.verdict}",
+                {
+                    "phase": "variant",
+                    "variant_id": variant.id,
+                    "category": variant.category,
+                    "description": variant.description,
+                    "tags": list(variant.tags),
+                    "analysis": asdict_analysis(analysis),
+                    "response": _response_payload(response),
+                    "sent": sent,
+                },
             )
             records.append((variant, response, analysis))
             if analysis.verdict in {"BLOCKED", "RATE_LIMITED", "CHALLENGE"}:
@@ -278,6 +329,17 @@ class ScanEngine:
                     extra_headers=variant.extra_headers,
                 )
         paths = self.writer.write(report, raw_requests=raw_requests)
+        candidates = len(report.candidates)
+        self._emit(
+            "complete",
+            f"扫描完成：{len(report.attempts)} 个响应，{candidates} 个候选",
+            {
+                "attempts": len(report.attempts),
+                "candidates": candidates,
+                "stop_reason": stop_reason,
+                "reports": {key: str(path) for key, path in paths.items()},
+            },
+        )
         return ScanResult(report=report, report_paths=paths)
 
     def _send_variant(self, variant: Variant) -> HttpResponse:
@@ -319,7 +381,56 @@ class ScanEngine:
             extra_headers=extra_headers,
         )
 
+    def _emit(
+        self,
+        event_type: str,
+        message: str,
+        data: dict[str, Any],
+    ) -> None:
+        callback = self.options.progress_callback
+        if callback is None:
+            return
+        try:
+            callback(event_type, message, data)
+        except Exception:
+            return
+
     def _sleep(self) -> None:
         if self.options.delay_seconds > 0:
             time.sleep(self.options.delay_seconds)
+
+
+def _response_payload(response: HttpResponse) -> dict[str, Any]:
+    sensitive = {"authorization", "cookie", "proxy-authorization", "set-cookie"}
+    headers = [
+        {
+            "name": name,
+            "value": "<redacted>" if name.lower() in sensitive else value[:1000],
+        }
+        for name, value in response.headers[:80]
+    ]
+    return {
+        "status": response.status,
+        "reason": response.reason,
+        "http_version": response.http_version,
+        "elapsed_ms": round(response.elapsed_ms, 2),
+        "headers": headers,
+        "body_preview": response.text[:16000],
+        "body_length": len(response.body),
+        "error": response.error,
+        "via_proxy": response.via_proxy,
+    }
+
+
+def asdict_analysis(analysis: Analysis) -> dict[str, Any]:
+    return {
+        "blocked": analysis.blocked,
+        "rate_limited": analysis.rate_limited,
+        "challenge": analysis.challenge,
+        "reflected": analysis.reflected,
+        "similarity": analysis.similarity,
+        "verdict": analysis.verdict,
+        "confidence": analysis.confidence,
+        "reasons": list(analysis.reasons),
+    }
 
