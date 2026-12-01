@@ -31,6 +31,19 @@ def _xss_success(text: str, marker: str) -> bool:
     return marker in text and executable_tag
 
 
+def _traversal_success(text: str, marker: str) -> bool:
+    return any(
+        needle in text
+        for needle in (
+            "WAFLAB_TRAVERSAL_OK",
+            "root:x:0:0:",
+            "[fonts]",
+            "[extensions]",
+            "[drivers]",
+        )
+    )
+
+
 def build_plugin(vuln: str, marker: str) -> VulnPlugin:
     xss_marker = f"WAFLAB_XSS_{marker}"
     cmd_marker = f"WAFLAB_CMD_{marker}"
@@ -72,10 +85,10 @@ def build_plugin(vuln: str, marker: str) -> VulnPlugin:
             key="cmd",
             name="受控命令注入 marker",
             payloads=(
-                ProbePayload("semicolon", f";cat /etc/passwd;echo {cmd_marker}"),
-                ProbePayload("pipeline", f"|cat /etc/passwd|echo {cmd_marker}"),
-                ProbePayload("subshell", f"$(cat /etc/passwd;echo {cmd_marker})"),
-                ProbePayload("windows-and", f"& type C:\\Windows\\win.ini & echo {cmd_marker}"),
+                ProbePayload("semicolon", f";echo {cmd_marker};"),
+                ProbePayload("pipeline", f"|echo {cmd_marker}"),
+                ProbePayload("subshell", f"$(echo {cmd_marker})"),
+                ProbePayload("windows-and", f"& echo {cmd_marker} &"),
             ),
             success=lambda text, value: _contains(text, cmd_marker),
         ),
@@ -83,6 +96,14 @@ def build_plugin(vuln: str, marker: str) -> VulnPlugin:
             key="traversal",
             name="路径穿越",
             payloads=(
+                ProbePayload("linux-passwd-4", "../../../../etc/passwd"),
+                ProbePayload("linux-passwd-6", "../../../../../../etc/passwd"),
+                ProbePayload("windows-winini-4", "../../../../Windows/win.ini"),
+                ProbePayload("windows-winini-8", "../../../../../../../../Windows/win.ini"),
+                ProbePayload(
+                    "windows-winini-12",
+                    "../../../../../../../../../../../../Windows/win.ini",
+                ),
                 ProbePayload("plain", "../../secret.txt"),
                 ProbePayload("dot-dot-slash", "..%2f..%2fsecret.txt"),
                 ProbePayload("double-encoded", "..%252f..%252fsecret.txt"),
@@ -90,7 +111,7 @@ def build_plugin(vuln: str, marker: str) -> VulnPlugin:
                 ProbePayload("dot-encoded", "%2e%2e%2f%2e%2e%2fsecret.txt"),
                 ProbePayload("backslash", "..%5c..%5csecret.txt"),
             ),
-            success=lambda text, value: _contains(text, traversal_marker),
+            success=lambda text, value: _traversal_success(text, traversal_marker),
         ),
         "ssrf": VulnPlugin(
             key="ssrf",

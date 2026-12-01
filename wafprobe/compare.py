@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -29,6 +29,7 @@ class PairComparison:
     false_status: int | None
     similarity: float
     length_delta_ratio: float
+    elapsed_delta_ms: float
     differential: bool
     confidence: int
     reasons: list[str]
@@ -60,12 +61,7 @@ def run_comparison(
     root.mkdir(parents=True, exist_ok=True)
 
     # Early stopping would leave unmatched request strategies between the two runs.
-    compare_options = ScanOptions(
-        **{
-            **asdict(options),
-            "stop_on_confidence": 0,
-        }
-    )
+    compare_options = replace(options, stop_on_confidence=0)
     true_scan = ScanEngine(
         request=request,
         target=target,
@@ -88,6 +84,7 @@ def run_comparison(
         false_scan.report.attempts,
         true_paths=true_scan.report_paths,
         false_paths=false_scan.report_paths,
+        time_based=_time_based_payloads(true_payload, false_payload),
     )
     best = next((item for item in pairs if item.differential), None)
     report_paths = _write_comparison(
@@ -115,6 +112,7 @@ def compare_attempts(
     *,
     true_paths: dict[str, Path] | None = None,
     false_paths: dict[str, Path] | None = None,
+    time_based: bool = False,
 ) -> list[PairComparison]:
     true_paths = true_paths or {}
     false_paths = false_paths or {}
@@ -137,6 +135,10 @@ def compare_attempts(
             true_attempt.response.get("body_length", 0),
             false_attempt.response.get("body_length", 0),
         )
+        elapsed_delta = (
+            float(true_attempt.response.get("elapsed_ms", 0) or 0)
+            - float(false_attempt.response.get("elapsed_ms", 0) or 0)
+        )
         true_pass = true_attempt.analysis.get("verdict") in PASS_VERDICTS
         false_pass = false_attempt.analysis.get("verdict") in PASS_VERDICTS
         reasons: list[str] = []
@@ -156,11 +158,17 @@ def compare_attempts(
             if length_delta >= 0.20:
                 reasons.append(f"响应长度差异 {length_delta:.0%}")
             differential = status_changed or similarity < 0.85 or length_delta >= 0.25
+            time_differential = time_based and elapsed_delta >= 700
+            if time_differential:
+                reasons.append(f"真/假 payload 延迟差 {elapsed_delta:.0f} ms")
+                differential = True
             confidence = _confidence(
                 status_changed=status_changed,
                 similarity=similarity,
                 length_delta=length_delta,
             )
+            if time_differential:
+                confidence = max(confidence, 85)
 
         comparisons.append(
             PairComparison(
@@ -175,6 +183,7 @@ def compare_attempts(
                 false_status=false_attempt.response.get("status"),
                 similarity=similarity,
                 length_delta_ratio=length_delta,
+                elapsed_delta_ms=round(elapsed_delta, 2),
                 differential=differential,
                 confidence=confidence,
                 reasons=reasons,
@@ -221,6 +230,19 @@ def _normalize(text: str) -> str:
 def _length_delta(left: int, right: int) -> float:
     base = max(1, left, right)
     return abs(left - right) / base
+
+
+def _time_based_payloads(true_payload: str, false_payload: str) -> bool:
+    lowered = f"{true_payload} {false_payload}".lower()
+    return any(
+        token in lowered
+        for token in (
+            "sleep(",
+            "pg_sleep(",
+            "waitfor delay",
+            "dbms_pipe.receive_message",
+        )
+    )
 
 
 def _confidence(*, status_changed: bool, similarity: float, length_delta: float) -> int:

@@ -27,7 +27,7 @@
       </nav>
       <div class="rail-footer">
         <span class="status-dot" id="serverDot"></span>
-        <span id="versionLabel">v0.22.2</span>
+        <span id="versionLabel">v0.23.0</span>
       </div>
     </aside>
 
@@ -172,6 +172,7 @@
               <label class="field">
                 <span>Payload 类型</span>
                 <select id="payloadTypeInput">
+                  <option value="auto" selected>自动规划</option>
                   <option value="sqli">SQLi</option>
                   <option value="xss">XSS</option>
                   <option value="cmd">命令注入</option>
@@ -182,7 +183,7 @@
               </label>
               <label class="field field-span">
                 <span>Payload</span>
-                <textarea id="payloadInput" rows="3" spellcheck="false" placeholder="留空时自动生成"></textarea>
+                <textarea id="payloadInput" rows="3" spellcheck="false" placeholder="自动规划时留空；手工填写时按原样发送"></textarea>
               </label>
               <label class="field">
                 <span>Marker</span>
@@ -236,6 +237,18 @@
                     <option value="balanced" selected>balanced</option>
                     <option value="deep">deep</option>
                   </select>
+                </label>
+                <label class="field">
+                  <span>自动参数数</span>
+                  <input id="autoMaxFieldsInput" type="number" min="1" max="5" value="2">
+                </label>
+                <label class="field">
+                  <span>每参数攻击族</span>
+                  <input id="autoMaxFamiliesInput" type="number" min="1" max="6" value="2">
+                </label>
+                <label class="field">
+                  <span>每攻击请求预算</span>
+                  <input id="autoMaxRequestsInput" type="number" min="4" max="40" value="16">
                 </label>
                 <label class="field">
                   <span>代理轮换</span>

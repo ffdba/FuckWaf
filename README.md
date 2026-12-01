@@ -7,9 +7,9 @@
 </p>
 
 <p align="center">
-  <img alt="版本" src="https://img.shields.io/badge/version-0.22.2-f1c75b">
+  <img alt="版本" src="https://img.shields.io/badge/version-0.23.0-f1c75b">
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-68a8ff">
-  <img alt="测试" src="https://img.shields.io/badge/tests-71-4ed6b8">
+  <img alt="测试" src="https://img.shields.io/badge/tests-77-4ed6b8">
   <img alt="许可证" src="https://img.shields.io/badge/license-MIT-f5f0e6">
   <img alt="仅限授权测试" src="https://img.shields.io/badge/use-authorized%20only-ff4d3d">
 </p>
@@ -60,6 +60,8 @@ WAF 解析结果 ≠ 后端解析结果
 - 面向新手的交互式向导
 - 本地 Web 可视化工作台，实时展示请求、响应、判定和报告
 - HTTP、HTTPS、SOCKS5 代理池导入、轮换和连通性检查
+- 自动攻击规划：按接口和参数语义选择 SQLi、XSS、命令注入、路径穿越、SSRF 和 SSTI
+- 自动 Oracle：布尔/错误/延迟 SQLi、浏览器 XSS、文件 Marker、SSRF 回显、安全命令与 SSTI Marker
 
 ## 整体架构
 
@@ -158,6 +160,26 @@ READY url=http://127.0.0.1:63124/?token=... port=63124
 </p>
 
 工作台默认只监听 `127.0.0.1`，自动使用系统分配的空闲端口，并生成一次性访问令牌。不要把带令牌的地址发送给其他人。
+
+### 自动攻击规划
+
+“智能检测”配合 Payload 类型“自动规划”时，工具会从 URL、参数名和请求结构推断攻击假设：
+
+| 参数或接口特征 | 自动测试 |
+|---|---|
+| `file/path/name` 或 `/file` | 路径穿越、常见 Linux/Windows 文件 |
+| `id/*_id` 或 `/product` | SQLi 布尔、报错和延迟差分 |
+| `q/search/query` 或 `/search` | 浏览器 XSS，再测试 SQLi |
+| `url/callback/redirect` 或 `/fetch` | SSRF 内部回显 |
+| `cmd/command/exec` 或 `/cmd` | 安全命令 Marker |
+| `tpl/template` 或 `/render` | SSTI 算术 Oracle |
+
+每个假设先发送控制请求：
+
+1. 控制请求被 WAF 拦截时，自动进入位置、编码、压缩、分块和参数聚合搜索。
+2. 控制请求未被拦截时，直接执行该漏洞族专用 Oracle。
+3. 后端没有可观察结果时，继续下一个 Payload 或攻击族。
+4. 命中 Oracle 后停止，保存请求、响应、策略和报告。
 
 ### 代理池
 
@@ -365,7 +387,7 @@ runs/<name>/
 wafprobe/       内部兼容 Python 包
   webui/        本地 Web 工作台页面
 fuckwaf/        公开 Python 包入口
-tests/          71 项自动化测试
+tests/          77 项自动化测试
 docs/           中文快速开始与完整教程
 demo/           隔离本地演示环境
 assets/         README 视觉资产
@@ -389,8 +411,8 @@ python -m unittest discover -s tests -v
 当前状态：
 
 ```text
-71 tests passed
-Version 0.22.2
+77 tests passed
+Version 0.23.0
 ```
 
 ## 许可证

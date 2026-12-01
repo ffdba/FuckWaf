@@ -12,6 +12,7 @@ def _attempt(
     verdict: str,
     body: str,
     status: int = 200,
+    elapsed_ms: float = 100.0,
 ) -> AttemptReport:
     return AttemptReport(
         variant_id=variant_id,
@@ -23,6 +24,7 @@ def _attempt(
             "status": status,
             "body_preview": body,
             "body_length": len(body),
+            "elapsed_ms": elapsed_ms,
         },
         analysis={"verdict": verdict, "confidence": 70},
     )
@@ -75,6 +77,28 @@ class CompareTests(unittest.TestCase):
         pairs = compare_attempts([true_attempt], [false_attempt])
         self.assertFalse(pairs[0].differential)
         self.assertEqual(pairs[0].confidence, 0)
+
+    def test_time_based_pair_detects_delay_difference(self) -> None:
+        true_attempt = _attempt(
+            variant_id="v008",
+            verdict="PASSED_UNCONFIRMED",
+            body="same response",
+            elapsed_ms=1550,
+        )
+        false_attempt = _attempt(
+            variant_id="v008",
+            verdict="PASSED_UNCONFIRMED",
+            body="same response",
+            elapsed_ms=120,
+        )
+        pairs = compare_attempts(
+            [true_attempt],
+            [false_attempt],
+            time_based=True,
+        )
+        self.assertTrue(pairs[0].differential)
+        self.assertGreaterEqual(pairs[0].elapsed_delta_ms, 1000)
+        self.assertGreaterEqual(pairs[0].confidence, 85)
 
 
 if __name__ == "__main__":

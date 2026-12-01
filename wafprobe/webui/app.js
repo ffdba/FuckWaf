@@ -377,6 +377,10 @@ function collectJobPayload() {
       adaptive_max_variants: 12,
       stop_on_confidence: 90,
       stop_after_blocks: 5,
+      auto_max_fields: numericValue("autoMaxFieldsInput", 2),
+      auto_max_families: numericValue("autoMaxFamiliesInput", 2),
+      auto_max_requests: numericValue("autoMaxRequestsInput", 16),
+      auto_max_payloads: 6,
       insecure: document.getElementById("insecureInput").checked,
       proxy_pool: proxyValues,
       proxy_mode: document.getElementById("proxyModeInput").value,
@@ -570,8 +574,15 @@ function eventLevel(event) {
   if (event.type === "error") {
     return "danger";
   }
-  if (event.type === "complete" || event.type === "fingerprint") {
+  if (
+    event.type === "complete" ||
+    event.type === "fingerprint" ||
+    event.type === "plan"
+  ) {
     return "accent";
+  }
+  if (event.type === "finding") {
+    return event.data?.verified ? "success" : "warning";
   }
   if (event.type === "attempt") {
     if (event.data?.verified) {
@@ -613,11 +624,19 @@ function eventRequestLine(event) {
   if (event.data?.profile_name) {
     return event.data.profile_name;
   }
+  if (event.type === "plan") {
+    return `${event.data?.hypotheses?.length || 0} 个攻击假设`;
+  }
+  if (event.type === "finding") {
+    return event.data?.vuln_name || "漏洞结论";
+  }
   const labels = {
     status: "任务状态",
     phase: "执行阶段",
     inspect: "请求语义",
     fingerprint: "WAF 指纹",
+    plan: "攻击规划",
+    finding: "验证结论",
     complete: "任务汇总",
     error: "执行错误",
   };
@@ -1094,6 +1113,9 @@ function interpretResult(result) {
   if (result.mode === "auto" && result.scan) {
     return interpretScan(result.scan, result.fingerprint);
   }
+  if (result.mode === "auto_attack" && result.auto_attack) {
+    return interpretAutoAttack(result.auto_attack, result.fingerprint);
+  }
   if (result.scan) {
     return interpretScan(result.scan, result.fingerprint);
   }
@@ -1108,6 +1130,68 @@ function interpretResult(result) {
     return interpretScan(result, null);
   }
   return interpretFingerprint(result);
+}
+
+function interpretAutoAttack(result, fingerprint) {
+  const findings = result.findings || [];
+  const verified = findings.filter((item) => item.verified);
+  const testedNames = findings.map((item) => item.vuln_name).filter(Boolean);
+  const evidence = findings.map((item) => {
+    const status = item.verified ? "VERIFIED" : "未确认";
+    const oracle = item.oracle ? ` / Oracle ${item.oracle}` : "";
+    return `${item.vuln_name} / ${item.field}：${status}${oracle}`;
+  });
+  const reports = {};
+  findings.forEach((item) => {
+    Object.assign(reports, item.reports || {});
+  });
+  if (verified.length) {
+    return {
+      tone: "is-success",
+      title: `自动验证确认 ${verified.length} 个漏洞`,
+      summary: `已确认：${verified.map((item) => item.vuln_name).join("、")}。结论来自漏洞 Oracle，而不是仅凭 WAF 放行或 HTTP 200。`,
+      evidence: [
+        `自动规划：${result.plan?.length || 0} 个攻击假设`,
+        `实际测试：${findings.length} 个`,
+        `WAF：${verified[0]?.waf_profile_name || fingerprint?.waf_profile_name || "自动识别"}`,
+        ...evidence,
+      ],
+      explanation: [
+        "工具按参数语义自动选择漏洞族，并先生成控制请求。",
+        "控制请求被拦截时进入 WAF 绕过搜索；未被拦截时直接执行漏洞 Oracle。",
+        "验证成功代表目标响应满足插件专用 Oracle，仍需结合业务影响进行人工复核。",
+      ],
+      nextSteps: [
+        "重复执行至少 3 次确认稳定性。",
+        "展开响应页，保存成功请求、响应和报告。",
+        "对高价值目标继续做人工影响验证和权限边界确认。",
+      ],
+      reports,
+    };
+  }
+  return {
+    tone: "is-warning",
+    title: "自动规划完成，但未确认漏洞",
+    summary: testedNames.length
+      ? `本轮测试了 ${testedNames.join("、")}，没有响应满足对应漏洞 Oracle。`
+      : "本轮没有可执行的攻击假设。",
+    evidence: [
+      `实际测试：${findings.length} 个攻击族`,
+      `确认漏洞：0`,
+      `WAF：${findings[0]?.waf_profile_name || fingerprint?.waf_profile_name || "自动识别"}`,
+      ...evidence,
+    ],
+    explanation: [
+      "未确认不等于不存在漏洞，可能由参数识别、请求预算、WAF 拦截或 Oracle 不匹配导致。",
+      "路径穿越和命令注入使用安全 Marker；XSS 只有在浏览器实际执行时才会确认。",
+    ],
+    nextSteps: [
+      "提高每参数攻击族数量和请求预算。",
+      "手工选择正确 Payload 类型和参数位置后重测。",
+      "查看响应页中的控制请求、绕过请求和响应差异。",
+    ],
+    reports,
+  };
 }
 
 function interpretSend(result) {

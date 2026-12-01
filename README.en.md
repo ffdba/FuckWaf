@@ -7,9 +7,9 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.22.2-f1c75b">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.23.0-f1c75b">
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-68a8ff">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-71-4ed6b8">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-77-4ed6b8">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-f5f0e6">
   <img alt="Authorized only" src="https://img.shields.io/badge/use-authorized%20only-ff4d3d">
 </p>
@@ -44,6 +44,8 @@ The project does not assume that a request bypassed a WAF just because it return
 - Interactive beginner wizard
 - Local web workbench with real-time requests, responses, verdicts, and reports
 - HTTP, HTTPS, and SOCKS5 proxy pools with rotation and connectivity checks
+- Automatic attack planning from endpoint and parameter semantics
+- Dedicated oracles for traversal, SQLi, browser XSS, SSRF, command injection, and SSTI
 
 ## Architecture
 

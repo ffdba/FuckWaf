@@ -16,6 +16,8 @@ from typing import Any, Callable
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import __version__
+from .autoattack import ATTACK_NAMES, plan_attacks, verify_xss_in_browser
+from .compare import run_comparison
 from .engine import ScanEngine, ScanOptions, _response_payload, request_payload
 from .fingerprint import (
     deduplicate_fingerprints,
@@ -26,7 +28,7 @@ from .fingerprint import (
 )
 from .httpx_transport import Http2Client
 from .model import HttpRequest, HttpResponse
-from .parameters import ParameterTarget, detect_parameter_location
+from .parameters import ParameterTarget, detect_parameter_location, set_parameter
 from .proxy import ProxyPool, parse_proxy_line
 from .rawhttp import RawHttpClient, RawHttpOptions
 from .report import default_output_dir, fingerprint_dicts
@@ -34,6 +36,8 @@ from .requestio import parse_curl_command, parse_raw_request, request_from_url
 from .scope import ScopeGuard
 from .semantics import analyze_request_semantics
 from .send import send_strategy
+from .verify import run_verification
+from .vulnplugins import build_plugin
 from .wafprofiles import select_waf_profile
 
 
@@ -211,6 +215,24 @@ def run_job(
                 "fingerprint": fingerprint_result,
                 "message": "请求中没有可用于主动变异的参数",
             }
+        payload_type = str(options.get("payload_type") or "auto")
+        manual_payload = str(options.get("payload") or "").strip()
+        if payload_type == "auto" or (
+            payload_type in ATTACK_NAMES and not manual_payload
+        ):
+            auto_result = run_auto_attack(
+                request,
+                semantics,
+                options,
+                proxy_pool,
+                job,
+                output_dir / "auto",
+            )
+            return {
+                "mode": "auto_attack",
+                "fingerprint": fingerprint_result,
+                "auto_attack": auto_result,
+            }
         payload_text, marker = resolve_payload(options, semantics)
         scan_result = run_scan(
             request,
@@ -363,6 +385,613 @@ def run_fingerprint(
         result,
     )
     return result
+
+
+def run_auto_attack(
+    request: HttpRequest,
+    semantics: Any,
+    options: dict[str, Any],
+    proxy_pool: ProxyPool,
+    job: JobRecord,
+    output_dir: Path,
+) -> dict[str, Any]:
+    requested_type = str(options.get("payload_type") or "auto")
+    plan = plan_attacks(
+        request,
+        semantics,
+        requested_field=str(options.get("parameter") or "").strip() or None,
+        requested_type=requested_type,
+        max_fields=max(1, min(5, int_option(options.get("auto_max_fields"), 2))),
+        max_families_per_field=max(
+            1,
+            min(6, int_option(options.get("auto_max_families"), 2)),
+        ),
+    )
+    if not plan.hypotheses:
+        raise ValueError("自动规划没有找到可测试的参数和漏洞类型")
+    job.emit(
+        "plan",
+        f"自动规划 {len(plan.hypotheses)} 个攻击假设",
+        {
+            "fields": plan.fields,
+            "hypotheses": [
+                {
+                    "vuln": item.vuln,
+                    "vuln_name": ATTACK_NAMES[item.vuln],
+                    "field": item.field,
+                    "location": item.location,
+                    "confidence": item.confidence,
+                    "reason": item.reason,
+                }
+                for item in plan.hypotheses
+            ],
+        },
+    )
+
+    findings: list[dict[str, Any]] = []
+    stopped_on_verified = False
+    for index, hypothesis in enumerate(plan.hypotheses, start=1):
+        marker = secrets.token_hex(3).upper()
+        job.emit(
+            "phase",
+            f"测试 {index}/{len(plan.hypotheses)}：{ATTACK_NAMES[hypothesis.vuln]} / {hypothesis.field}",
+            {
+                "phase": "auto",
+                "vuln": hypothesis.vuln,
+                "field": hypothesis.field,
+                "location": hypothesis.location,
+                "reason": hypothesis.reason,
+            },
+        )
+        target = ParameterTarget(hypothesis.field, hypothesis.location)
+        family_output = output_dir / f"{index:02d}-{hypothesis.vuln}-{_safe_name(hypothesis.field)}"
+        if hypothesis.vuln == "sqli":
+            finding = _run_auto_sqli(
+                request,
+                target,
+                marker,
+                options,
+                proxy_pool,
+                job,
+                family_output,
+            )
+        else:
+            finding = _run_auto_plugin(
+                request,
+                target,
+                hypothesis.vuln,
+                marker,
+                options,
+                proxy_pool,
+                job,
+                family_output,
+            )
+        finding.update(
+            {
+                "field": hypothesis.field,
+                "location": hypothesis.location,
+                "reason": hypothesis.reason,
+                "hypothesis_confidence": hypothesis.confidence,
+            }
+        )
+        findings.append(finding)
+        job.emit(
+            "finding",
+            (
+                f"{finding['vuln_name']}：VERIFIED"
+                if finding["verified"]
+                else f"{finding['vuln_name']}：未确认"
+            ),
+            finding,
+        )
+        if finding["verified"]:
+            stopped_on_verified = True
+            break
+
+    job.emit(
+        "complete",
+        f"自动验证完成：{sum(1 for item in findings if item['verified'])} 个确认漏洞",
+        {
+            "findings": findings,
+            "tested": len(findings),
+            "verified": sum(1 for item in findings if item["verified"]),
+            "stopped_on_verified": stopped_on_verified,
+        },
+    )
+    return {
+        "plan": [
+            {
+                "vuln": item.vuln,
+                "vuln_name": ATTACK_NAMES[item.vuln],
+                "field": item.field,
+                "location": item.location,
+                "confidence": item.confidence,
+                "reason": item.reason,
+            }
+            for item in plan.hypotheses
+        ],
+        "findings": findings,
+        "tested": len(findings),
+        "verified_count": sum(1 for item in findings if item["verified"]),
+        "stopped_on_verified": stopped_on_verified,
+        "proxy_count": len(proxy_pool),
+    }
+
+
+def _run_auto_plugin(
+    request: HttpRequest,
+    target: ParameterTarget,
+    vuln: str,
+    marker: str,
+    options: dict[str, Any],
+    proxy_pool: ProxyPool,
+    job: JobRecord,
+    output_dir: Path,
+) -> dict[str, Any]:
+    plugin = build_plugin(vuln, marker)
+    probes = plugin.payloads[
+        : max(1, min(len(plugin.payloads), int_option(options.get("auto_max_payloads"), 6)))
+    ]
+    control_request = set_parameter(request, target, probes[0].value, encoding="once")
+    control_response = _auto_send_direct(control_request, options, proxy_pool)
+    control_blocked = _is_waf_blocked(control_response)
+    fingerprints = fingerprint_response(control_response)
+    profile = select_waf_profile(str(options.get("waf") or "auto"), fingerprints)
+    job.emit(
+        "response",
+        f"{plugin.name}控制请求：HTTP {control_response.status}",
+        {
+            "phase": "oracle_control",
+            "vuln": vuln,
+            "request": request_payload(control_request),
+            "response": _response_payload(control_response),
+            "control_blocked": control_blocked,
+            "waf_profile": profile.key,
+            "waf_profile_name": profile.name,
+        },
+    )
+
+    if control_blocked:
+        job.emit(
+            "phase",
+            f"{plugin.name}被 WAF 拦截，进入绕过与 Oracle 验证",
+            {"phase": "auto_bypass", "vuln": vuln},
+        )
+        verification = run_verification(
+            request=request,
+            target=target,
+            vuln=vuln,
+            marker=marker,
+            profile=str(options.get("profile") or "balanced"),
+            output_dir=output_dir,
+            options=_auto_scan_options(request, options, proxy_pool, job),
+            max_payloads=len(probes),
+        )
+        best = verification.best_attempt
+        exchange = _finding_exchange_from_attempt(best)
+        browser = None
+        verified = verification.success
+        if vuln == "xss" and verified and best:
+            browser = _browser_xss_result(best, marker)
+            verified = bool(browser.get("executed"))
+        return {
+            "vuln": vuln,
+            "vuln_name": plugin.name,
+            "verified": verified,
+            "oracle": "browser" if vuln == "xss" else "vulnerability-plugin",
+            "control_blocked": True,
+            "waf_profile": profile.key,
+            "waf_profile_name": profile.name,
+            "payload": verification.payload,
+            "strategy": (
+                best.get("tags", [])
+                if best
+                else []
+            ),
+            "browser": browser,
+            "request": exchange.get("request"),
+            "response": exchange.get("response"),
+            "reports": {key: str(path) for key, path in verification.report_paths.items()},
+        }
+
+    if plugin.success(control_response.text, probes[0].value):
+        browser = None
+        verified = True
+        if vuln == "xss":
+            browser = _browser_xss_result(
+                {
+                    "request": request_payload(control_request),
+                    "response": _response_payload(control_response),
+                },
+                marker,
+            )
+            verified = bool(browser.get("executed"))
+        return {
+            "vuln": vuln,
+            "vuln_name": plugin.name,
+            "verified": verified,
+            "oracle": "browser" if vuln == "xss" else "vulnerability-plugin",
+            "control_blocked": False,
+            "waf_profile": profile.key,
+            "waf_profile_name": profile.name,
+            "payload": probes[0].value,
+            "strategy": ["direct"],
+            "browser": browser,
+            "request": request_payload(control_request),
+            "response": _response_payload(control_response),
+            "reports": {},
+        }
+
+    candidates: list[tuple[str, HttpResponse]] = [(probes[0].value, control_response)]
+    for probe in probes[1:]:
+        candidate_request = set_parameter(request, target, probe.value, encoding="once")
+        candidate_response = _auto_send_direct(candidate_request, options, proxy_pool)
+        job.emit(
+            "response",
+            f"{plugin.name} Oracle：{probe.label} / HTTP {candidate_response.status}",
+            {
+                "phase": "oracle",
+                "vuln": vuln,
+                "request": request_payload(candidate_request),
+                "response": _response_payload(candidate_response),
+            },
+        )
+        candidates.append((probe.value, candidate_response))
+        if plugin.success(candidate_response.text, probe.value):
+            browser = None
+            verified = True
+            if vuln == "xss":
+                browser = _browser_xss_result(
+                    {
+                        "request": request_payload(candidate_request),
+                        "response": _response_payload(candidate_response),
+                    },
+                    marker,
+                )
+                verified = bool(browser.get("executed"))
+            return {
+                "vuln": vuln,
+                "vuln_name": plugin.name,
+                "verified": verified,
+                "oracle": "browser" if vuln == "xss" else "vulnerability-plugin",
+                "control_blocked": False,
+                "waf_profile": profile.key,
+                "waf_profile_name": profile.name,
+                "payload": probe.value,
+                "strategy": ["direct"],
+                "browser": browser,
+                "request": request_payload(candidate_request),
+                "response": _response_payload(candidate_response),
+                "reports": {},
+            }
+    return {
+        "vuln": vuln,
+        "vuln_name": plugin.name,
+        "verified": False,
+        "oracle": "browser" if vuln == "xss" else "vulnerability-plugin",
+        "control_blocked": False,
+        "waf_profile": profile.key,
+        "waf_profile_name": profile.name,
+        "payload": None,
+        "strategy": [],
+        "browser": None,
+        "request": None,
+        "response": None,
+        "reports": {},
+    }
+
+
+def _run_auto_sqli(
+    request: HttpRequest,
+    target: ParameterTarget,
+    marker: str,
+    options: dict[str, Any],
+    proxy_pool: ProxyPool,
+    job: JobRecord,
+    output_dir: Path,
+) -> dict[str, Any]:
+    control_payload = "1 AND 1=1"
+    control_request = set_parameter(request, target, control_payload, encoding="once")
+    control_response = _auto_send_direct(control_request, options, proxy_pool)
+    control_blocked = _is_waf_blocked(control_response)
+    profile = select_waf_profile(
+        str(options.get("waf") or "auto"),
+        fingerprint_response(control_response),
+    )
+    job.emit(
+        "response",
+        f"SQLi 布尔控制请求：HTTP {control_response.status}",
+        {
+            "phase": "oracle_control",
+            "vuln": "sqli",
+            "request": request_payload(control_request),
+            "response": _response_payload(control_response),
+            "control_blocked": control_blocked,
+            "waf_profile": profile.key,
+            "waf_profile_name": profile.name,
+        },
+    )
+    scan_options = _auto_scan_options(request, options, proxy_pool, job)
+    boolean_pairs = (
+        ("boolean-numeric", "1 AND 1=1", "1 AND 1=2"),
+        ("boolean-quoted", "1' AND '1'='1", "1' AND '1'='2"),
+        ("boolean-comment", "1'/**/OR/**/1=1#", "1'/**/OR/**/1=2#"),
+    )
+    reports: dict[str, str] = {}
+    for label, true_payload, false_payload in boolean_pairs:
+        comparison = run_comparison(
+            request=request,
+            target=target,
+            true_payload=true_payload,
+            false_payload=false_payload,
+            profile=str(options.get("profile") or "balanced"),
+            output_dir=output_dir / label,
+            options=scan_options,
+        )
+        reports.update({key: str(path) for key, path in comparison.report_paths.items()})
+        if comparison.best:
+            best = comparison.best
+            true_attempt, false_attempt = _comparison_attempts(comparison, best)
+            return {
+                "vuln": "sqli",
+                "vuln_name": "SQL 注入",
+                "verified": True,
+                "oracle": "boolean-differential",
+                "control_blocked": control_blocked,
+                "waf_profile": profile.key,
+                "waf_profile_name": profile.name,
+                "payload": f"{true_payload} ⟷ {false_payload}",
+                "strategy": [best.strategy_key],
+                "request": true_attempt.request if true_attempt else None,
+                "response": true_attempt.response if true_attempt else None,
+                "false_request": false_attempt.request if false_attempt else None,
+                "false_response": false_attempt.response if false_attempt else None,
+                "confidence": best.confidence,
+                "reports": reports,
+            }
+
+    error_findings: list[dict[str, Any]] = []
+    for index, error_payload in enumerate(("1'", "1 AND ("), start=1):
+        scan = ScanEngine(
+            request=request,
+            target=target,
+            payload=error_payload,
+            profile=str(options.get("profile") or "balanced"),
+            output_dir=output_dir / f"error-{index}",
+            options=_auto_scan_options(
+                request,
+                options,
+                proxy_pool,
+                job,
+                max_requests=min(12, int_option(options.get("max_requests"), 40)),
+            ),
+        ).run()
+        reports.update({key: str(path) for key, path in scan.report_paths.items()})
+        error_attempt = _find_sql_error_attempt(scan.report.attempts)
+        if error_attempt:
+            error_findings.append(
+                {
+                    "payload": error_payload,
+                    "request": error_attempt.request,
+                    "response": error_attempt.response,
+                }
+            )
+    if error_findings:
+        return {
+            "vuln": "sqli",
+            "vuln_name": "SQL 注入",
+            "verified": True,
+            "oracle": "error-signature",
+            "control_blocked": control_blocked,
+            "waf_profile": profile.key,
+            "waf_profile_name": profile.name,
+            "payload": " / ".join(item["payload"] for item in error_findings),
+            "strategy": ["error-bypass" if control_blocked else "direct"],
+            "request": error_findings[0]["request"],
+            "response": error_findings[0]["response"],
+            "evidence": error_findings,
+            "confidence": 82,
+            "reports": reports,
+        }
+
+    time_comparison = run_comparison(
+        request=request,
+        target=target,
+        true_payload="1 AND SLEEP(1.2)",
+        false_payload="1 AND SLEEP(0)",
+        profile=str(options.get("profile") or "balanced"),
+        output_dir=output_dir / "time",
+        options=_auto_scan_options(
+            request,
+            options,
+            proxy_pool,
+            job,
+            max_requests=min(14, int_option(options.get("max_requests"), 40)),
+            delay_seconds=0.0,
+        ),
+    )
+    reports.update(
+        {key: str(path) for key, path in time_comparison.report_paths.items()}
+    )
+    if time_comparison.best:
+        best = time_comparison.best
+        true_attempt, false_attempt = _comparison_attempts(time_comparison, best)
+        return {
+            "vuln": "sqli",
+            "vuln_name": "SQL 注入",
+            "verified": True,
+            "oracle": "time-differential",
+            "control_blocked": control_blocked,
+            "waf_profile": profile.key,
+            "waf_profile_name": profile.name,
+            "payload": "SLEEP(1.2) ⟷ SLEEP(0)",
+            "strategy": [best.strategy_key],
+            "request": true_attempt.request if true_attempt else None,
+            "response": true_attempt.response if true_attempt else None,
+            "false_request": false_attempt.request if false_attempt else None,
+            "false_response": false_attempt.response if false_attempt else None,
+            "confidence": best.confidence,
+            "reports": reports,
+        }
+    return {
+        "vuln": "sqli",
+        "vuln_name": "SQL 注入",
+        "verified": False,
+        "oracle": "boolean-error-time",
+        "control_blocked": control_blocked,
+        "waf_profile": profile.key,
+        "waf_profile_name": profile.name,
+        "payload": None,
+        "strategy": [],
+        "request": None,
+        "response": None,
+        "reports": reports,
+    }
+
+
+def _auto_scan_options(
+    request: HttpRequest,
+    options: dict[str, Any],
+    proxy_pool: ProxyPool,
+    job: JobRecord,
+    *,
+    max_requests: int | None = None,
+    delay_seconds: float | None = None,
+) -> ScanOptions:
+    configured = int_option(options.get("max_requests"), 40)
+    request_budget = max_requests or min(
+        configured,
+        max(6, int_option(options.get("auto_max_requests"), 16)),
+    )
+    return ScanOptions(
+        authorized=True,
+        allow_hosts={request.host, *string_list(options.get("allow_hosts"))},
+        max_requests=max(3, request_budget),
+        delay_seconds=(
+            clamp_float(options.get("delay"), 0.0, 10.0, 0.2)
+            if delay_seconds is None
+            else delay_seconds
+        ),
+        stop_after_blocks=max(
+            0,
+            min(4, int_option(options.get("stop_after_blocks"), 5)),
+        ),
+        insecure=bool(options.get("insecure", False)),
+        timeout=clamp_float(options.get("timeout"), 1.0, 120.0, 12.0),
+        redact=True,
+        waf=str(options.get("waf") or "auto"),
+        adaptive_rounds=1,
+        adaptive_max_variants=6,
+        stop_on_confidence=0,
+        http_version=str(options.get("http_version") or "1.1"),
+        proxy_pool=proxy_pool,
+        progress_callback=job.emit,
+    )
+
+
+def _auto_send_direct(
+    request: HttpRequest,
+    options: dict[str, Any],
+    proxy_pool: ProxyPool,
+) -> HttpResponse:
+    ScopeGuard({request.host, *string_list(options.get("allow_hosts"))}).check(request)
+    timeout = clamp_float(options.get("timeout"), 1.0, 120.0, 12.0)
+    insecure = bool(options.get("insecure", False))
+    if str(options.get("http_version") or "1.1") == "2":
+        return Http2Client(
+            timeout=timeout,
+            insecure=insecure,
+            proxy_pool=proxy_pool,
+        ).send(request)
+    return RawHttpClient(
+        RawHttpOptions(
+            timeout=timeout,
+            insecure=insecure,
+            proxy_pool=proxy_pool,
+        )
+    ).send(request)
+
+
+def _is_waf_blocked(response: HttpResponse) -> bool:
+    return (
+        is_blocked(response)
+        or is_rate_limited(response)
+        or is_challenge(response)
+    )
+
+
+def _browser_xss_result(best_attempt: dict[str, Any], marker: str) -> dict[str, object]:
+    request_info = best_attempt.get("request") or {}
+    response_info = best_attempt.get("response") or {}
+    return verify_xss_in_browser(
+        str(request_info.get("url") or ""),
+        f"WAFLAB_XSS_{marker}",
+        method=str(request_info.get("method") or "GET"),
+        html=str(response_info.get("body_preview") or ""),
+    )
+
+
+def _finding_exchange_from_attempt(
+    attempt: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not attempt:
+        return {"request": None, "response": None}
+    return {
+        "request": attempt.get("request"),
+        "response": attempt.get("response"),
+    }
+
+
+def _comparison_attempts(
+    comparison: Any,
+    best: Any,
+) -> tuple[Any | None, Any | None]:
+    true_attempt = next(
+        (
+            item
+            for item in comparison.true_scan.report.attempts
+            if item.variant_id == best.true_id
+        ),
+        None,
+    )
+    false_attempt = next(
+        (
+            item
+            for item in comparison.false_scan.report.attempts
+            if item.variant_id == best.false_id
+        ),
+        None,
+    )
+    return true_attempt, false_attempt
+
+
+def _find_sql_error_attempt(attempts: list[Any]) -> Any | None:
+    signatures = (
+        "sql error",
+        "sqlite",
+        "mysql",
+        "postgresql",
+        "ora-",
+        "odbc",
+        "syntax error",
+        "unrecognized token",
+    )
+    for attempt in attempts:
+        verdict = attempt.analysis.get("verdict")
+        if verdict in {"BLOCKED", "RATE_LIMITED", "CHALLENGE", "ERROR"}:
+            continue
+        body = attempt.response.get("body_preview", "").lower()
+        if any(signature in body for signature in signatures):
+            return attempt
+    return None
+
+
+def _safe_name(value: str) -> str:
+    output = "".join(
+        character if character.isalnum() or character in {"-", "_"} else "-"
+        for character in value
+    )
+    return output.strip("-") or "field"
 
 
 def run_scan(

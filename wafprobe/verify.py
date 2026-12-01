@@ -44,6 +44,7 @@ def run_verification(
     profile: str,
     output_dir: str | Path,
     options: ScanOptions,
+    max_payloads: int | None = None,
 ) -> VerificationResult:
     plugin = build_plugin(vuln, marker)
     root = Path(output_dir)
@@ -56,7 +57,8 @@ def run_verification(
         emit_passed_requests=options.emit_raw_requests,
     )
 
-    for index, probe in enumerate(plugin.payloads, start=1):
+    probes = plugin.payloads[:max_payloads] if max_payloads else plugin.payloads
+    for index, probe in enumerate(probes, start=1):
         payload_dir = root / f"payload-{index:02d}-{probe.label}"
         scan = ScanEngine(
             request=request,

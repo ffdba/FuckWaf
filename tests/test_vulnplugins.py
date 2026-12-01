@@ -23,6 +23,12 @@ class VulnPluginTests(unittest.TestCase):
             build_plugin("traversal", "UNIT").success("WAFLAB_TRAVERSAL_OK", "")
         )
         self.assertTrue(
+            build_plugin("traversal", "UNIT").success(
+                "; for 16-bit app support\n[fonts]\n",
+                "",
+            )
+        )
+        self.assertTrue(
             build_plugin("ssrf", "UNIT").success("WAFLAB_OK", "")
         )
         self.assertTrue(
