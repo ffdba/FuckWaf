@@ -32,4 +32,5 @@ Thumbs.db
 # Local browser artifacts
 .playwright/
 .playwright-cli/
+output/
 assets/previews/github-readme.png
