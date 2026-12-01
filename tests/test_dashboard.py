@@ -10,7 +10,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from wafprobe.dashboard import create_dashboard_server
+from wafprobe.dashboard import create_dashboard_server, int_option, resolve_payload
 
 
 class DashboardTargetHandler(BaseHTTPRequestHandler):
@@ -155,6 +155,21 @@ class DashboardTests(unittest.TestCase):
     def test_reserved_host_ports_are_rejected(self) -> None:
         with self.assertRaises(ValueError):
             create_dashboard_server(port=8788, output_root=Path(self.temp.name))
+
+    def test_zero_valued_scan_options_are_preserved(self) -> None:
+        self.assertEqual(int_option(0, 5), 0)
+        self.assertEqual(int_option(None, 5), 5)
+
+    def test_user_payload_is_not_changed_without_marker(self) -> None:
+        payload, marker = resolve_payload(
+            {
+                "payload": "1'/**/OR/**/1=1--",
+                "payload_type": "sqli",
+            },
+            None,
+        )
+        self.assertEqual(payload, "1'/**/OR/**/1=1--")
+        self.assertEqual(marker, "")
 
 
 if __name__ == "__main__":

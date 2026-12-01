@@ -7,9 +7,9 @@
 </p>
 
 <p align="center">
-  <img alt="版本" src="https://img.shields.io/badge/version-0.22.0-f1c75b">
+  <img alt="版本" src="https://img.shields.io/badge/version-0.22.1-f1c75b">
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-68a8ff">
-  <img alt="测试" src="https://img.shields.io/badge/tests-69-4ed6b8">
+  <img alt="测试" src="https://img.shields.io/badge/tests-71-4ed6b8">
   <img alt="许可证" src="https://img.shields.io/badge/license-MIT-f5f0e6">
   <img alt="仅限授权测试" src="https://img.shields.io/badge/use-authorized%20only-ff4d3d">
 </p>
@@ -359,7 +359,7 @@ runs/<name>/
 wafprobe/       内部兼容 Python 包
   webui/        本地 Web 工作台页面
 fuckwaf/        公开 Python 包入口
-tests/          69 项自动化测试
+tests/          71 项自动化测试
 docs/           中文快速开始与完整教程
 demo/           隔离本地演示环境
 assets/         README 视觉资产
@@ -370,6 +370,7 @@ examples/       请求与 Campaign 示例
 
 - [快速开始](docs/START_HERE.md)
 - [完整中文教程](docs/USER_GUIDE.md)
+- [Web 工作台跟练案例](docs/WEB_DEMO.md)
 - [English README](README.en.md)
 - [GitHub 发布说明](PUBLISHING.md)
 
@@ -382,8 +383,8 @@ python -m unittest discover -s tests -v
 当前状态：
 
 ```text
-69 tests passed
-Version 0.22.0
+71 tests passed
+Version 0.22.1
 ```
 
 ## 许可证

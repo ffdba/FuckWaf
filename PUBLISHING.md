@@ -54,6 +54,6 @@ git diff --cached
 ## Release
 
 ```powershell
-git tag -a v0.22.0 -m "FuckWaf 0.22.0"
-git push origin v0.22.0
+git tag -a v0.22.1 -m "FuckWaf 0.22.1"
+git push origin v0.22.1
 ```

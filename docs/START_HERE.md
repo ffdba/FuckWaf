@@ -1,6 +1,6 @@
 # 快速开始
 
-适用版本：`0.22.0`
+适用版本：`0.22.1`
 
 ## 1. 安装
 
@@ -111,3 +111,5 @@ python -m fuckwaf scan `
 ```
 
 完整教程见 [USER_GUIDE.md](USER_GUIDE.md)。
+
+完整的 Web 跟练案例见 [WEB_DEMO.md](WEB_DEMO.md)。

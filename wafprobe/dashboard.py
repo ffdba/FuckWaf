@@ -349,16 +349,22 @@ def run_scan(
     scan_options = ScanOptions(
         authorized=True,
         allow_hosts={request.host, *string_list(options.get("allow_hosts"))},
-        max_requests=max(3, int(options.get("max_requests") or 40)),
+        max_requests=max(3, int_option(options.get("max_requests"), 40)),
         delay_seconds=clamp_float(options.get("delay"), 0.0, 10.0, 0.2),
-        stop_after_blocks=max(0, int(options.get("stop_after_blocks") or 5)),
+        stop_after_blocks=max(0, int_option(options.get("stop_after_blocks"), 5)),
         insecure=bool(options.get("insecure", False)),
         timeout=timeout,
         redact=True,
         waf=str(options.get("waf") or "auto"),
-        adaptive_rounds=max(1, min(3, int(options.get("adaptive_rounds") or 2))),
-        adaptive_max_variants=max(0, int(options.get("adaptive_max_variants") or 12)),
-        stop_on_confidence=max(0, min(100, int(options.get("stop_on_confidence") or 90))),
+        adaptive_rounds=max(1, min(3, int_option(options.get("adaptive_rounds"), 2))),
+        adaptive_max_variants=max(
+            0,
+            int_option(options.get("adaptive_max_variants"), 12),
+        ),
+        stop_on_confidence=max(
+            0,
+            min(100, int_option(options.get("stop_on_confidence"), 90)),
+        ),
         http_version=str(options.get("http_version") or "1.1"),
         proxy_pool=proxy_pool,
         progress_callback=job.emit,
@@ -531,16 +537,14 @@ def resolve_payload(
     semantics: Any,
 ) -> tuple[str, str]:
     marker = str(options.get("marker") or "").strip()
-    if not marker:
-        marker = "WAFLAB_" + secrets.token_hex(4).upper()
     payload_type = str(options.get("payload_type") or "sqli")
     payload_text = str(options.get("payload") or "").strip()
-    if not payload_text:
-        base = DEFAULT_PAYLOADS.get(payload_type, DEFAULT_PAYLOADS["generic"])
-        payload_text = base + marker
-    elif marker.lower() not in payload_text.lower():
-        payload_text = payload_text + " " + marker
-    return payload_text, marker
+    if payload_text:
+        return payload_text, marker
+    if not marker:
+        marker = "WAFLAB_" + secrets.token_hex(4).upper()
+    base = DEFAULT_PAYLOADS.get(payload_type, DEFAULT_PAYLOADS["generic"])
+    return base + marker, marker
 
 
 def build_proxy_pool(options: dict[str, Any]) -> ProxyPool:
@@ -578,6 +582,13 @@ def clamp_float(
     except (TypeError, ValueError):
         return default
     return min(maximum, max(minimum, parsed))
+
+
+def int_option(value: Any, default: int) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
 
 
 class DashboardServer(ThreadingHTTPServer):

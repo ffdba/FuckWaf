@@ -130,6 +130,11 @@ def send_strategy(
     control_request = set_parameter(request, target, payload, encoding="once")
     emit("phase", "发送未变异阳性对照", {"phase": "control"})
     control = send(control_request)
+    emit(
+        "response",
+        f"阳性对照响应 HTTP {control.status}",
+        {"phase": "control", "response": _ui_response(control)},
+    )
     control_blocked = (
         is_blocked(control)
         or is_rate_limited(control)

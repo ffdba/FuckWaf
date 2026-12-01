@@ -7,9 +7,9 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.22.0-f1c75b">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.22.1-f1c75b">
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-68a8ff">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-69-4ed6b8">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-71-4ed6b8">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-f5f0e6">
   <img alt="Authorized only" src="https://img.shields.io/badge/use-authorized%20only-ff4d3d">
 </p>
@@ -309,6 +309,7 @@ assets/
 - [Chinese README](README.md)
 - [Quick start](docs/START_HERE.md)
 - [Full user guide](docs/USER_GUIDE.md)
+- [Chinese web walkthrough](docs/WEB_DEMO.md)
 
 ## Testing
 
