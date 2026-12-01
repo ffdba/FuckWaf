@@ -65,7 +65,7 @@ Requirements:
 - `httpx[http2]`
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/ffdba/FuckWaf.git
 cd FuckWaf
 python -m pip install -e .
 fuckwaf --version
