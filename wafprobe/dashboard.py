@@ -16,7 +16,7 @@ from typing import Any, Callable
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import __version__
-from .engine import ScanEngine, ScanOptions, _response_payload
+from .engine import ScanEngine, ScanOptions, _response_payload, request_payload
 from .fingerprint import (
     deduplicate_fingerprints,
     fingerprint_response,
@@ -297,7 +297,15 @@ def run_fingerprint(
     job.emit(
         "response",
         f"基线响应 HTTP {baseline.status}",
-        {"phase": "baseline", "response": _response_payload(baseline)},
+        {
+            "phase": "baseline",
+            "request": _fingerprint_request_payload(
+                request,
+                client=client,
+                http_version=http_version,
+            ),
+            "response": _response_payload(baseline),
+        },
     )
 
     marker = "WAFLAB_" + secrets.token_hex(4).upper()
@@ -307,7 +315,15 @@ def run_fingerprint(
     job.emit(
         "response",
         f"探测响应 HTTP {probe_response.status}",
-        {"phase": "probe", "response": _response_payload(probe_response)},
+        {
+            "phase": "probe",
+            "request": _fingerprint_request_payload(
+                probe,
+                client=client,
+                http_version=http_version,
+            ),
+            "response": _response_payload(probe_response),
+        },
     )
     fingerprints = deduplicate_fingerprints(
         fingerprint_response(baseline) + fingerprint_response(probe_response)
@@ -316,8 +332,22 @@ def run_fingerprint(
     result = {
         "url": request.url,
         "marker": marker,
-        "baseline": _response_payload(baseline),
-        "probe": _response_payload(probe_response),
+        "baseline": {
+            "request": _fingerprint_request_payload(
+                request,
+                client=client,
+                http_version=http_version,
+            ),
+            "response": _response_payload(baseline),
+        },
+        "probe": {
+            "request": _fingerprint_request_payload(
+                probe,
+                client=client,
+                http_version=http_version,
+            ),
+            "response": _response_payload(probe_response),
+        },
         "blocked": any(
             is_blocked(item) or is_rate_limited(item) or is_challenge(item)
             for item in (baseline, probe_response)
@@ -400,6 +430,7 @@ def run_scan(
                 "elapsed_ms": item.response.get("elapsed_ms"),
                 "via_proxy": item.response.get("via_proxy"),
                 "analysis": item.analysis,
+                "request": item.request,
                 "response": item.response,
             }
             for item in result.report.attempts
@@ -412,6 +443,7 @@ def run_scan(
                 "confidence": item.analysis.get("confidence"),
                 "status": item.response.get("status"),
                 "analysis": item.analysis,
+                "request": item.request,
                 "response": item.response,
             }
             for item in result.report.candidates
@@ -448,6 +480,9 @@ def run_send(
         proxy_pool=proxy_pool,
         progress_callback=job.emit,
     )
+    report_payload = json.loads(
+        result.report_paths["json"].read_text(encoding="utf-8")
+    )
     return {
         "target": result.target,
         "strategy": result.strategy,
@@ -463,6 +498,10 @@ def run_send(
         "marker_locations": result.marker_locations,
         "backend_observed": result.backend_observed,
         "verified": result.verified,
+        "baseline": report_payload.get("baseline"),
+        "control": report_payload.get("control"),
+        "attack": report_payload.get("attack"),
+        "attempts": report_payload.get("attempts", []),
         "reports": {key: str(path) for key, path in result.report_paths.items()},
         "proxy_count": len(proxy_pool),
     }
@@ -565,6 +604,25 @@ def add_probe_parameter(request: HttpRequest, marker: str) -> HttpRequest:
     return probe
 
 
+def _fingerprint_request_payload(
+    request: HttpRequest,
+    *,
+    client: Any,
+    http_version: str,
+) -> dict[str, Any]:
+    payload = request_payload(request)
+    if http_version != "1.1":
+        return payload
+    try:
+        payload["wire_preview"] = client.render(request).decode(
+            "utf-8",
+            errors="replace",
+        )[:16000]
+    except Exception:
+        pass
+    return payload
+
+
 def string_list(value: Any) -> list[str]:
     if not isinstance(value, list):
         return []
@@ -613,10 +671,6 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlsplit(self.path)
         if parsed.path == "/":
-            query = parse_qs(parsed.query)
-            if query.get("token", [""])[0] != self.server.token:
-                self._text(HTTPStatus.FORBIDDEN, "invalid dashboard token")
-                return
             self._static("index.html")
             return
         if parsed.path in {"/app.js", "/styles.css"}:

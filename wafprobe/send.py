@@ -9,6 +9,7 @@ from typing import Any, Callable
 from urllib.parse import unquote, unquote_plus
 
 from .detector import Analysis, analyze_response
+from .engine import request_payload
 from .fingerprint import (
     deduplicate_fingerprints,
     fingerprint_response,
@@ -124,7 +125,15 @@ def send_strategy(
     emit(
         "response",
         f"基线响应 HTTP {baseline.status}",
-        {"phase": "baseline", "response": _ui_response(baseline)},
+        {
+            "phase": "baseline",
+            "request": _ui_request(
+                request,
+                raw_client=raw_client,
+                http_version=http_version,
+            ),
+            "response": _ui_response(baseline),
+        },
     )
 
     control_request = set_parameter(request, target, payload, encoding="once")
@@ -133,7 +142,15 @@ def send_strategy(
     emit(
         "response",
         f"阳性对照响应 HTTP {control.status}",
-        {"phase": "control", "response": _ui_response(control)},
+        {
+            "phase": "control",
+            "request": _ui_request(
+                control_request,
+                raw_client=raw_client,
+                http_version=http_version,
+            ),
+            "response": _ui_response(control),
+        },
     )
     control_blocked = (
         is_blocked(control)
@@ -215,6 +232,12 @@ def send_strategy(
                 "phase": "send",
                 "strategy": strategy_name,
                 "analysis": asdict(analysis),
+                "request": _ui_request(
+                    variant.request,
+                    variant=variant,
+                    raw_client=raw_client,
+                    http_version=http_version,
+                ),
                 "response": _ui_response(attack),
                 "waf_bypassed": waf_bypassed,
                 "backend_observed": backend_observed,
@@ -413,6 +436,27 @@ def _ui_response(response: HttpResponse) -> dict[str, Any]:
         "error": response.error,
         "via_proxy": response.via_proxy,
     }
+
+
+def _ui_request(
+    request: HttpRequest,
+    *,
+    variant: Variant | None = None,
+    raw_client: RawHttpClient,
+    http_version: str,
+) -> dict[str, Any]:
+    payload = request_payload(request, variant)
+    if http_version == "2":
+        return payload
+    try:
+        if variant is None:
+            wire = raw_client.render(request)
+        else:
+            wire = _render_request(raw_client, variant)
+        payload["wire_preview"] = _summarize_request_bytes(wire)
+    except Exception:
+        pass
+    return payload
 
 
 def _is_verified(

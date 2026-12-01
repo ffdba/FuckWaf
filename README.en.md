@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.22.1-f1c75b">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.22.2-f1c75b">
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-68a8ff">
   <img alt="Tests" src="https://img.shields.io/badge/tests-71-4ed6b8">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-f5f0e6">
@@ -94,6 +94,12 @@ fuckwaf dashboard
 ```
 
 Open the `READY` URL printed in the terminal. The page accepts a URL, raw HTTP request, or cURL command, runs fingerprinting, scanning, or direct sending in a background job, and streams progress through Server-Sent Events.
+
+The response tab now keeps every request/response exchange and expands the full request and response packets together. The result tab adds a Chinese interpretation with evidence, meaning, and next steps.
+
+<p align="center">
+  <img src="assets/dashboard-exchange.png" alt="FuckWaf exchange view with expandable request and response packets" width="100%">
+</p>
 
 The workbench binds only to `127.0.0.1`, uses a random free port by default, and requires a generated local API token.
 

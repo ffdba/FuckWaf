@@ -27,7 +27,7 @@
       </nav>
       <div class="rail-footer">
         <span class="status-dot" id="serverDot"></span>
-        <span id="versionLabel">v0.22.1</span>
+        <span id="versionLabel">v0.22.2</span>
       </div>
     </aside>
 
@@ -44,6 +44,32 @@
       </header>
 
       <section class="view is-active" id="workspaceView">
+        <div class="flow-strip" id="workflowSteps" aria-label="操作步骤">
+          <div class="flow-step is-active" data-flow-step="request">
+            <span class="flow-index">1</span>
+            <span><strong>导入请求</strong><small>URL / HTTP / cURL</small></span>
+          </div>
+          <div class="flow-line"></div>
+          <div class="flow-step" data-flow-step="inspect">
+            <span class="flow-index">2</span>
+            <span><strong>解析参数</strong><small>确认测试位置</small></span>
+          </div>
+          <div class="flow-line"></div>
+          <div class="flow-step" data-flow-step="configure">
+            <span class="flow-index">3</span>
+            <span><strong>选择模式</strong><small>Payload 与策略</small></span>
+          </div>
+          <div class="flow-line"></div>
+          <div class="flow-step" data-flow-step="run">
+            <span class="flow-index">4</span>
+            <span><strong>授权启动</strong><small>进入测试队列</small></span>
+          </div>
+          <div class="flow-line"></div>
+          <div class="flow-step" data-flow-step="review">
+            <span class="flow-index">5</span>
+            <span><strong>查看证据</strong><small>请求 / 响应 / 解读</small></span>
+          </div>
+        </div>
         <div class="workbench">
           <section class="panel request-panel" aria-label="请求配置">
             <div class="panel-heading">
@@ -160,7 +186,7 @@
               </label>
               <label class="field">
                 <span>Marker</span>
-                <input id="markerInput" type="text" spellcheck="false" placeholder="自动生成">
+                <input id="markerInput" type="text" spellcheck="false" placeholder="可留空；手工 Payload 不会被修改">
               </label>
               <label class="field">
                 <span>WAF 策略</span>
@@ -239,7 +265,7 @@
               </label>
               <button class="primary-button" type="button" id="startButton">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7Z"/></svg>
-                <span>启动</span>
+                <span>开始测试</span>
               </button>
             </div>
           </section>
@@ -286,26 +312,36 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h7"/></svg>
                   <span>暂无事件</span>
                 </div>
-                <div class="event-stream" id="eventStream"></div>
+                <div class="event-table" id="eventTable" hidden>
+                  <div class="event-table-head">
+                    <span>时间</span>
+                    <span>阶段</span>
+                    <span>请求 / 动作</span>
+                    <span>状态</span>
+                    <span>耗时</span>
+                  </div>
+                  <div class="event-stream" id="eventStream"></div>
+                </div>
               </div>
 
               <div class="result-pane" data-result-pane="response">
                 <div class="empty-state" id="responseEmpty">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>
-                  <span>等待响应</span>
+                  <span>等待请求与响应交换</span>
                 </div>
                 <div class="response-view" id="responseView" hidden>
-                  <div class="response-summary">
-                    <span class="status-code" id="responseStatus">-</span>
-                    <span id="responseReason">-</span>
-                    <span class="response-meta" id="responseMeta"></span>
+                  <div class="exchange-toolbar">
+                    <div class="exchange-title">
+                      <strong>请求 / 响应交换</strong>
+                      <span id="exchangeCount">0 条</span>
+                    </div>
+                    <div class="segmented exchange-filters" id="exchangeFilters">
+                      <button class="segmented-item is-active" type="button" data-exchange-filter="all">全部</button>
+                      <button class="segmented-item" type="button" data-exchange-filter="blocked">拦截</button>
+                      <button class="segmented-item" type="button" data-exchange-filter="passed">放行</button>
+                    </div>
                   </div>
-                  <div class="response-body-tabs">
-                    <button class="mini-tab is-active" type="button" data-response-tab="body">正文</button>
-                    <button class="mini-tab" type="button" data-response-tab="headers">响应头</button>
-                  </div>
-                  <pre class="response-code is-active" id="responseBody" data-response-pane="body"></pre>
-                  <div class="headers-table" id="responseHeaders" data-response-pane="headers" hidden></div>
+                  <div class="exchange-list" id="exchangeList"></div>
                 </div>
               </div>
 
@@ -315,7 +351,9 @@
                   <span>等待结果</span>
                 </div>
                 <div class="report-view" id="reportView" hidden>
+                  <div class="interpretation" id="resultInterpretation"></div>
                   <div class="report-actions">
+                    <span class="report-actions-label">原始结果 JSON</span>
                     <button class="secondary-button" type="button" id="copyReportButton">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                       复制 JSON

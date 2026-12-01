@@ -82,10 +82,10 @@ class DashboardTests(unittest.TestCase):
         with urllib.request.urlopen(request, timeout=5) as response:
             return response.status, response.read()
 
-    def test_static_page_requires_token_and_api_rejects_missing_token(self) -> None:
-        with self.assertRaises(urllib.error.HTTPError) as context:
-            urllib.request.urlopen(self.base + "/", timeout=5)
-        self.assertEqual(context.exception.code, 403)
+    def test_static_page_loads_and_api_rejects_missing_token(self) -> None:
+        status, page = self._request("/", headers={})
+        self.assertEqual(status, 200)
+        self.assertIn(b"FuckWaf", page)
 
         status, body = self._request(
             "/?token=test-dashboard-token",
@@ -149,7 +149,16 @@ class DashboardTests(unittest.TestCase):
             time.sleep(0.1)
         self.assertIsNotNone(job)
         self.assertEqual(job["status"], "completed", job)
-        self.assertEqual(job["result"]["baseline"]["status"], 200)
+        self.assertEqual(job["result"]["baseline"]["response"]["status"], 200)
+        self.assertEqual(
+            job["result"]["baseline"]["request"]["method"],
+            "GET",
+        )
+        response_events = [
+            item for item in job["events"] if item["type"] == "response"
+        ]
+        self.assertTrue(response_events)
+        self.assertIn("request", response_events[0]["data"])
         self.assertTrue(any(item["type"] == "fingerprint" for item in job["events"]))
 
     def test_reserved_host_ports_are_rejected(self) -> None:

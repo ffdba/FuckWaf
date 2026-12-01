@@ -108,6 +108,7 @@ class ScanEngine:
             f"基线响应 HTTP {baseline.status}",
             {
                 "phase": "baseline",
+                "request": self._request_event_payload(self.request),
                 "response": _response_payload(baseline),
             },
         )
@@ -128,6 +129,10 @@ class ScanEngine:
             f"阳性对照响应 HTTP {control_response.status}",
             {
                 "phase": "control",
+                "request": self._request_event_payload(
+                    control_variant.request,
+                    control_variant,
+                ),
                 "response": _response_payload(control_response),
             },
         )
@@ -236,6 +241,7 @@ class ScanEngine:
                     "description": variant.description,
                     "tags": list(variant.tags),
                     "analysis": asdict_analysis(analysis),
+                    "request": self._request_event_payload(variant.request, variant),
                     "response": _response_payload(response),
                     "sent": sent,
                 },
@@ -399,6 +405,30 @@ class ScanEngine:
         if self.options.delay_seconds > 0:
             time.sleep(self.options.delay_seconds)
 
+    def _request_event_payload(
+        self,
+        request: HttpRequest,
+        variant: Variant | None = None,
+    ) -> dict[str, Any]:
+        payload = request_payload(request, variant)
+        if self.options.http_version != "1.1":
+            return payload
+        try:
+            wire = self.client.render(
+                request,
+                chunked=bool(variant and variant.chunked),
+                gzip_body=bool(variant and variant.gzip_body),
+                deflate_body=bool(variant and variant.deflate_body),
+                chunk_size=variant.chunk_size if variant else None,
+                chunk_style=variant.chunk_style if variant else "standard",
+                extra_headers=variant.extra_headers if variant else (),
+            )
+        except Exception:
+            return payload
+        if not (variant and (variant.gzip_body or variant.deflate_body)):
+            payload["wire_preview"] = wire.decode("utf-8", errors="replace")[:16000]
+        return payload
+
 
 def _response_payload(response: HttpResponse) -> dict[str, Any]:
     sensitive = {"authorization", "cookie", "proxy-authorization", "set-cookie"}
@@ -419,6 +449,40 @@ def _response_payload(response: HttpResponse) -> dict[str, Any]:
         "body_length": len(response.body),
         "error": response.error,
         "via_proxy": response.via_proxy,
+    }
+
+
+def request_payload(
+    request: HttpRequest,
+    variant: Variant | None = None,
+) -> dict[str, Any]:
+    sensitive = {"authorization", "cookie", "proxy-authorization"}
+    transport: dict[str, Any] = {}
+    if variant is not None:
+        transport = {
+            "chunked": variant.chunked,
+            "chunk_size": variant.chunk_size,
+            "chunk_style": variant.chunk_style,
+            "gzip_body": variant.gzip_body,
+            "deflate_body": variant.deflate_body,
+            "extra_headers": [list(item) for item in variant.extra_headers],
+            "tags": list(variant.tags),
+        }
+    return {
+        "method": request.method,
+        "url": request.url,
+        "target": request.target,
+        "http_version": request.version,
+        "headers": [
+            {
+                "name": name,
+                "value": "<redacted>" if name.lower() in sensitive else value[:2000],
+            }
+            for name, value in request.headers[:100]
+        ],
+        "body_preview": request.body.decode("utf-8", errors="replace")[:16000],
+        "body_length": len(request.body),
+        "transport": transport,
     }
 
 

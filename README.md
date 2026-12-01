@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img alt="版本" src="https://img.shields.io/badge/version-0.22.1-f1c75b">
+  <img alt="版本" src="https://img.shields.io/badge/version-0.22.2-f1c75b">
   <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-68a8ff">
   <img alt="测试" src="https://img.shields.io/badge/tests-71-4ed6b8">
   <img alt="许可证" src="https://img.shields.io/badge/license-MIT-f5f0e6">
@@ -150,6 +150,12 @@ READY url=http://127.0.0.1:63124/?token=... port=63124
 4. 勾选“目标已获授权”并点击“启动”。
 5. 在“实时事件”中查看每次请求，在“响应”中查看状态码、响应头和正文。
 6. 任务完成后在“结果”中查看结构化 JSON 和报告文件路径。
+
+“响应”页会保留全部请求/响应交换记录。点击任意记录即可同时展开请求包和响应包；结果页会直接给出中文结论、关键证据、如何解读和建议下一步。
+
+<p align="center">
+  <img src="assets/dashboard-exchange.zh.png" alt="FuckWaf 响应页：所有请求与响应交换记录可折叠展开" width="100%">
+</p>
 
 工作台默认只监听 `127.0.0.1`，自动使用系统分配的空闲端口，并生成一次性访问令牌。不要把带令牌的地址发送给其他人。
 
@@ -384,7 +390,7 @@ python -m unittest discover -s tests -v
 
 ```text
 71 tests passed
-Version 0.22.1
+Version 0.22.2
 ```
 
 ## 许可证
