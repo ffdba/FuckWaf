@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="880" viewBox="0 0 1600 880" role="img" aria-labelledby="title desc">
+  <title id="title">FuckWaf CLI demonstration</title>
+  <desc id="desc">An illustrative CLI transcript showing blocked payloads, adaptive mutation, WAF bypass, and strict result separation.</desc>
+  <defs>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V36" fill="none" stroke="#202b35" stroke-width="1" opacity="0.4"/>
+    </pattern>
+  </defs>
+  <rect width="1600" height="880" rx="28" fill="#0b1015"/>
+  <rect width="1600" height="880" rx="28" fill="url(#grid)"/>
+
+  <text x="80" y="78" fill="#f5f0e6" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="38" font-weight="800">Adaptive Evolution</text>
+  <text x="82" y="112" fill="#8fa2b3" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17">Illustrative output. No live target data is shown.</text>
+
+  <g transform="translate(74 150)">
+    <rect width="1452" height="640" rx="18" fill="#10161d" stroke="#324250" stroke-width="2"/>
+    <rect width="1452" height="48" rx="18" fill="#18222c"/>
+    <rect y="30" width="1452" height="18" fill="#18222c"/>
+    <circle cx="26" cy="24" r="7" fill="#ff5f57"/>
+    <circle cx="50" cy="24" r="7" fill="#febc2e"/>
+    <circle cx="74" cy="24" r="7" fill="#28c840"/>
+    <text x="104" y="29" fill="#8496a7" font-family="JetBrains Mono, Consolas, monospace" font-size="14">fuckwaf · adaptive payload evolution</text>
+
+    <g font-family="JetBrains Mono, Consolas, monospace" font-size="18">
+      <text x="34" y="92" fill="#72e0c6">$</text>
+      <text x="60" y="92" fill="#e8edf2">fuckwaf evolve --payload-type sqli --visibility-report visible.json</text>
+
+      <text x="34" y="144" fill="#708396">[budget]</text>
+      <text x="132" y="144" fill="#c7d2dc">max_attempts=10  strategy_limit=1  beam_width=3</text>
+
+      <rect x="30" y="172" width="1392" height="54" rx="8" fill="#1a1d21"/>
+      <text x="48" y="205" fill="#ff7b70">BLOCKED</text>
+      <text x="160" y="205" fill="#d8e0e8">e001</text>
+      <text x="246" y="205" fill="#8fa1b2">seed</text>
+      <text x="420" y="205" fill="#f5f0e6">OR 1=1</text>
+      <text x="1250" y="205" fill="#8b9aab">HTTP 403</text>
+
+      <rect x="30" y="236" width="1392" height="54" rx="8" fill="#141d1b"/>
+      <text x="48" y="269" fill="#4ed6b8">BYPASS</text>
+      <text x="160" y="269" fill="#d8e0e8">e008</text>
+      <text x="246" y="269" fill="#8fa1b2">or-comment-split</text>
+      <text x="540" y="269" fill="#f5f0e6">O/**/R 1=1</text>
+      <text x="1250" y="269" fill="#8b9aab">HTTP 401</text>
+
+      <text x="34" y="334" fill="#708396">[signal]</text>
+      <text x="132" y="334" fill="#f1c75b">waf_bypassed=true</text>
+      <text x="360" y="334" fill="#708396">|</text>
+      <text x="392" y="334" fill="#4ed6b8">backend_observed=true</text>
+      <text x="666" y="334" fill="#708396">|</text>
+      <text x="698" y="334" fill="#ff8b80">verified=false</text>
+
+      <rect x="30" y="372" width="670" height="188" rx="12" fill="#151e26" stroke="#2f4152"/>
+      <text x="52" y="409" fill="#8fa2b3" font-size="15">RESULT MODEL</text>
+      <text x="52" y="448" fill="#ff7b70">WAF blocked</text>
+      <text x="300" y="448" fill="#dbe4ec">false</text>
+      <text x="52" y="484" fill="#4ed6b8">Backend observed</text>
+      <text x="300" y="484" fill="#dbe4ec">true / body</text>
+      <text x="52" y="520" fill="#f1c75b">Exploit verified</text>
+      <text x="300" y="520" fill="#dbe4ec">false</text>
+
+      <rect x="724" y="372" width="698" height="188" rx="12" fill="#17151a" stroke="#4b3b52"/>
+      <text x="746" y="409" fill="#c6a8d9" font-size="15">ROOT CAUSE HYPOTHESIS</text>
+      <text x="746" y="448" fill="#f5f0e6" font-size="17">TOKEN_NORMALIZATION_GAP</text>
+      <text x="746" y="482" fill="#a999b4" font-size="15">Comment-split keyword is not folded</text>
+      <text x="746" y="505" fill="#a999b4" font-size="15">before WAF rule matching.</text>
+
+      <text x="34" y="607" fill="#72e0c6">$</text>
+      <text x="60" y="607" fill="#e8edf2">fuckwaf intelligence --visibility visible.json --evolution evolve.json</text>
+      <text x="34" y="650" fill="#8b9aab" font-size="15">report: intelligence-report.md  ·  evidence manifest: SHA256</text>
+    </g>
+  </g>
+</svg>

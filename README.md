@@ -1,3 +1,15 @@
+<p align="center">
+  <img src="assets/hero.svg" alt="FuckWaf - WAF Differential Intelligence" width="100%">
+</p>
+
+<p align="center">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.21.1-f1c75b">
+  <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-68a8ff">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-63-4ed6b8">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-f5f0e6">
+  <img alt="Authorized only" src="https://img.shields.io/badge/use-authorized%20only-ff4d3d">
+</p>
+
 # FuckWaf
 
 Authorized WAF differential testing, parser-visibility mapping, and evidence-driven payload evolution.
@@ -26,6 +38,12 @@ The project does not assume that a request bypassed a WAF just because it return
 - Evidence manifests with SHA256 hashes
 - Red-team findings and blue-team remediation guidance in one report
 - Interactive beginner wizard
+
+## Architecture
+
+<p align="center">
+  <img src="assets/architecture.svg" alt="FuckWaf architecture: request semantics, parser visibility, adaptive evolution, evidence, and intelligence" width="100%">
+</p>
 
 ## Safety
 
@@ -115,6 +133,10 @@ Common cURL options are supported, including `-X`, `-H`, `-d`, `--data-raw`, `--
 
 ## Core Workflow
 
+<p align="center">
+  <img src="assets/workflow.svg" alt="FuckWaf workflow from request import to intelligence reporting" width="100%">
+</p>
+
 ### 1. Inspect request semantics
 
 ```bash
@@ -148,6 +170,10 @@ fuckwaf visibility \
 `PARSER_DIVERGENCE` means the WAF did not block and the origin application observed the benign marker.
 
 ### 4. Evolve a blocked payload
+
+<p align="center">
+  <img src="assets/cli-demo.svg" alt="Illustrative FuckWaf adaptive evolution CLI output" width="100%">
+</p>
 
 ```bash
 fuckwaf evolve \
@@ -235,6 +261,7 @@ wafprobe/
 tests/
 docs/
 examples/
+assets/
 ```
 
 ## Documentation

@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="660" viewBox="0 0 1600 660" role="img" aria-labelledby="title desc">
+  <title id="title">FuckWaf workflow</title>
+  <desc id="desc">Import, inspect, fingerprint, map visibility, evolve payloads, and generate intelligence.</desc>
+  <defs>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V36" fill="none" stroke="#24303b" stroke-width="1" opacity="0.45"/>
+    </pattern>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0,0 L12,6 L0,12 Z" fill="#516577"/>
+    </marker>
+  </defs>
+  <rect width="1600" height="660" rx="28" fill="#0c1117"/>
+  <rect width="1600" height="660" rx="28" fill="url(#grid)"/>
+
+  <text x="80" y="88" fill="#f5f0e6" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="46" font-weight="800">From Request to Evidence</text>
+  <text x="82" y="124" fill="#93a5b6" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="19">Hypothesis-driven testing, not blind payload enumeration.</text>
+
+  <g font-family="Inter, Segoe UI, Arial, sans-serif">
+    <g transform="translate(70 210)">
+      <circle cx="62" cy="62" r="46" fill="#1a2632" stroke="#f1c75b" stroke-width="3"/>
+      <text x="62" y="58" text-anchor="middle" fill="#f1c75b" font-size="14" font-weight="800">01</text>
+      <text x="62" y="81" text-anchor="middle" fill="#f5f0e6" font-size="15">IMPORT</text>
+      <text x="62" y="142" text-anchor="middle" fill="#9eb0c0" font-size="16" font-weight="700">Request</text>
+      <text x="62" y="168" text-anchor="middle" fill="#71869a" font-size="13">HTTP / cURL</text>
+    </g>
+    <g transform="translate(305 210)">
+      <circle cx="62" cy="62" r="46" fill="#1a2632" stroke="#68a8ff" stroke-width="3"/>
+      <text x="62" y="58" text-anchor="middle" fill="#68a8ff" font-size="14" font-weight="800">02</text>
+      <text x="62" y="81" text-anchor="middle" fill="#f5f0e6" font-size="15">INSPECT</text>
+      <text x="62" y="142" text-anchor="middle" fill="#9eb0c0" font-size="16" font-weight="700">Semantics</text>
+      <text x="62" y="168" text-anchor="middle" fill="#71869a" font-size="13">params / CSRF</text>
+    </g>
+    <g transform="translate(540 210)">
+      <circle cx="62" cy="62" r="46" fill="#1a2632" stroke="#ff7467" stroke-width="3"/>
+      <text x="62" y="58" text-anchor="middle" fill="#ff7467" font-size="14" font-weight="800">03</text>
+      <text x="62" y="81" text-anchor="middle" fill="#f5f0e6" font-size="15">FINGERPRINT</text>
+      <text x="62" y="142" text-anchor="middle" fill="#9eb0c0" font-size="16" font-weight="700">WAF Profile</text>
+      <text x="62" y="168" text-anchor="middle" fill="#71869a" font-size="13">vendor / custom</text>
+    </g>
+    <g transform="translate(775 210)">
+      <circle cx="62" cy="62" r="46" fill="#1c221d" stroke="#4ed6b8" stroke-width="3"/>
+      <text x="62" y="58" text-anchor="middle" fill="#4ed6b8" font-size="14" font-weight="800">04</text>
+      <text x="62" y="81" text-anchor="middle" fill="#f5f0e6" font-size="15">VISIBILITY</text>
+      <text x="62" y="142" text-anchor="middle" fill="#9eb0c0" font-size="16" font-weight="700">Parser Diff</text>
+      <text x="62" y="168" text-anchor="middle" fill="#71869a" font-size="13">benign marker</text>
+    </g>
+    <g transform="translate(1010 210)">
+      <circle cx="62" cy="62" r="46" fill="#221d17" stroke="#f1a84d" stroke-width="3"/>
+      <text x="62" y="58" text-anchor="middle" fill="#f1a84d" font-size="14" font-weight="800">05</text>
+      <text x="62" y="81" text-anchor="middle" fill="#f5f0e6" font-size="15">EVOLVE</text>
+      <text x="62" y="142" text-anchor="middle" fill="#9eb0c0" font-size="16" font-weight="700">Adaptive Search</text>
+      <text x="62" y="168" text-anchor="middle" fill="#71869a" font-size="13">feedback / score</text>
+    </g>
+    <g transform="translate(1245 210)">
+      <circle cx="62" cy="62" r="46" fill="#1f1924" stroke="#c99cff" stroke-width="3"/>
+      <text x="62" y="58" text-anchor="middle" fill="#c99cff" font-size="14" font-weight="800">06</text>
+      <text x="62" y="81" text-anchor="middle" fill="#f5f0e6" font-size="15">INTELLIGENCE</text>
+      <text x="62" y="142" text-anchor="middle" fill="#9eb0c0" font-size="16" font-weight="700">Root Cause</text>
+      <text x="62" y="168" text-anchor="middle" fill="#71869a" font-size="13">red / blue report</text>
+    </g>
+  </g>
+
+  <line x1="198" y1="272" x2="300" y2="272" stroke="#516577" stroke-width="3" marker-end="url(#arrow)"/>
+  <line x1="433" y1="272" x2="535" y2="272" stroke="#516577" stroke-width="3" marker-end="url(#arrow)"/>
+  <line x1="668" y1="272" x2="770" y2="272" stroke="#516577" stroke-width="3" marker-end="url(#arrow)"/>
+  <line x1="903" y1="272" x2="1005" y2="272" stroke="#516577" stroke-width="3" marker-end="url(#arrow)"/>
+  <line x1="1138" y1="272" x2="1240" y2="272" stroke="#516577" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <g transform="translate(126 410)">
+    <rect width="1348" height="150" rx="18" fill="#111a22" stroke="#314252"/>
+    <text x="30" y="38" fill="#7f93a5" font-family="JetBrains Mono, Consolas, monospace" font-size="14" letter-spacing="1.1">KEY SIGNAL</text>
+    <text x="30" y="81" fill="#4ed6b8" font-family="JetBrains Mono, Consolas, monospace" font-size="28" font-weight="700">PARSER_DIVERGENCE</text>
+    <text x="390" y="81" fill="#d5dfe7" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="20">WAF did not block, and the backend observed the marker.</text>
+    <text x="30" y="118" fill="#8fa1b2" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16">Only divergent paths are promoted to real payload testing and evidence collection.</text>
+  </g>
+</svg>
